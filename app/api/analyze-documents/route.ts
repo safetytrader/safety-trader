@@ -405,10 +405,13 @@ export async function POST(request: Request) {
       ? {
           checks: current.checks,
           checkRefs: preservedCheckRefs,
-          allegati: current.allegati,
+          // Le nomine non toccano le scadenze, ma spuntano l'allegato corrispondente
+          allegati: { ...(current.allegati || {}), ...(built.updates?.allegati || {}) },
           allegatiScadenze: current.allegatiScadenze,
           maestranze: current.maestranze,
-          applied_changes: {},
+          applied_changes: (Object.keys(built.updates?.allegati || {}).length
+            ? { allegati: built.updates.allegati as Record<string, unknown> }
+            : {}) as Record<string, Record<string, unknown>>,
           skipped_changes: buildNominaSkippedChanges(documentType),
           warnings: [],
           debug_worker_match: null,

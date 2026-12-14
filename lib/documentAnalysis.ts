@@ -1089,6 +1089,15 @@ const DOC_CLASSIFICATION_RULES = [
     ],
   },
   {
+    // Aggiornamento quinquennale lavoratori: riguarda la formazione specifica
+    type: "FORMAZIONE_SPECIFICA",
+    patterns: [
+      /(^|[^a-z])fs[\s_-]*agg/,
+      /aggiornamento.{0,40}formazione (specifica|lavoratori)/,
+      /aggiornamento quinquennale/,
+    ],
+  },
+  {
     type: "FORMAZIONE_BASE_SPECIFICA",
     patterns: [
       /(^|[^a-z])fgfs([^a-z]|$)/,
@@ -1521,6 +1530,7 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
         withQualifica: true,
       });
       if (w) updates.maestranze.push(w);
+      updates.allegati["Idoneità sanitaria personale"] = true;
       break;
     }
     case "UNILAV": {
@@ -1693,10 +1703,11 @@ export function buildFastFinalUpdates(aiPayload, meta = {}) {
       );
     }
     mappingWarnings.push(...NOMINA_ANALYSIS_WARNINGS);
+    const nominaAllegato = NOMINA_ALLEGATI[String(documentType || "").toUpperCase()];
     return {
       updates: {
         checklist: {},
-        allegati: {},
+        allegati: nominaAllegato ? { [nominaAllegato]: true } : {},
         allegatiScadenze: {},
         maestranze: [],
         checkRefs: {},
