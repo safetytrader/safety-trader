@@ -9,6 +9,7 @@ import {
   buildExportFilename,
   openReportPdfPrint,
 } from "@/lib/export";
+import { loadUltimaVerificaPos, openVerbalePosPrint } from "@/lib/verbalePos";
 
 const EXPORT_OPTIONS = [
   {
@@ -33,12 +34,30 @@ const EXPORT_OPTIONS = [
     requiresMaestranze: true,
   },
   {
+    id: "verbale-pos",
+    icon: "🧾",
+    title: "Verbale di verifica del POS",
+    description:
+      "Verbale con esito, tutti i rilievi numerati, prescrizioni, firme e checklist in allegato (ultima verifica POS).",
+    action: "print",
+    run: ({ cantiere, imp, user }) => openVerbalePosPrint(cantiere, imp, user),
+    requiresMaestranze: false,
+  },
+  {
     id: "pdf",
     icon: "📄",
     title: "Report PDF documentale",
     description: "Genera un report riepilogativo completo dell'impresa.",
     action: "print",
-    run: ({ cantiere, imp, user }) => openReportPdfPrint(cantiere, imp, user),
+    run: async ({ cantiere, imp, user }) => {
+      let verifica = null;
+      try {
+        verifica = imp?.id ? await loadUltimaVerificaPos(imp.id) : null;
+      } catch {
+        verifica = null;
+      }
+      openReportPdfPrint(cantiere, imp, user, verifica);
+    },
     requiresMaestranze: false,
   },
 ];
@@ -71,7 +90,7 @@ export function ExportMenu({ cantiere, imp, onClose }) {
     }
     if (option.action === "print") {
       try {
-        option.run({ cantiere, imp, user });
+        await option.run({ cantiere, imp, user });
         onClose();
       } catch (err) {
         setNotice(

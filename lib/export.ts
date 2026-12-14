@@ -1,6 +1,8 @@
 // @ts-nocheck
 import { CHECKLIST_ITEMS, ALLEGATI_CONFIG } from "@/lib/constants";
 import { calcScadenza, isExpired, isExpiringSoon, calcStatus } from "@/lib/utils";
+import { VERBALE_CSS, rilieviTableHtml, vociVerifica } from "@/lib/verbalePos";
+import { computeEsito, esitoLabel } from "@/lib/posVerification";
 
 function escHtml(value) {
   return String(value ?? "")
@@ -368,7 +370,7 @@ export function buildSchediMaestanze(cantiere, imp, user) {
 }
 
 // ── EXPORT PDF (stampa HTML → Salva come PDF) ─────────────────────────────────
-export function buildReportPdfDocument(cantiere, imp, user) {
+export function buildReportPdfDocument(cantiere, imp, user, verificaPos = null) {
   const oggi = new Date().toLocaleDateString("it-IT", {
     day: "2-digit",
     month: "long",
@@ -532,6 +534,7 @@ export function buildReportPdfDocument(cantiere, imp, user) {
   <meta charset="UTF-8">
   <title>${escHtml(docTitle)}</title>
   <style>
+    ${VERBALE_CSS}
     @page { size: A4; margin: 12mm 10mm; }
     * { box-sizing: border-box; }
     body {
@@ -729,6 +732,15 @@ export function buildReportPdfDocument(cantiere, imp, user) {
       </table>
       ${checklistNote}
 
+      ${verificaPos ? (() => {
+        const voci = vociVerifica(verificaPos);
+        const esito = computeEsito(voci);
+        const data = new Date(verificaPos.confermata_at || verificaPos.created_at).toLocaleDateString("it-IT");
+        return `<h3 class="blk">Verifica del POS</h3>
+        <p class="meta"><strong>${escHtml(esitoLabel(esito, verificaPos.ruolo))}</strong> · ${escHtml(verificaPos.pos_file_name || "")} · ${escHtml(data)}${verificaPos.stato !== "confermata" ? " · <strong>bozza non confermata</strong>" : ""}</p>
+        ${rilieviTableHtml(voci)}`;
+      })() : ""}
+
       <h3 class="blk">Allegati</h3>
       <p class="meta">${allegatiMeta}</p>
       <table class="tbl">
@@ -753,8 +765,8 @@ export function buildReportPdfDocument(cantiere, imp, user) {
 </html>`;
 }
 
-export function openReportPdfPrint(cantiere, imp, user) {
-  const html = buildReportPdfDocument(cantiere, imp, user);
+export function openReportPdfPrint(cantiere, imp, user, verificaPos = null) {
+  const html = buildReportPdfDocument(cantiere, imp, user, verificaPos);
   const title = buildExportPdfFilename(cantiere, imp);
   const win = window.open("", "_blank", "width=820,height=1160");
   if (!win) {
