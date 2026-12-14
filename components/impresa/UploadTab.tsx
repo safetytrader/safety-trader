@@ -104,8 +104,10 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
   const aiBlockMessage = getAiUploadBlockMessage(userProfile);
   const aiEnabled = canUseAiAnalysis(userProfile);
 
+  const [reanalyzeAsk, setReanalyzeAsk] = useState(false);
+
   const runAnalysis = async (file, options = {}) => {
-    const { silentResult = false } = options;
+    const { silentResult = false, archive = true } = options;
     if (!file || analyzing) return;
 
     if (!aiEnabled) {
@@ -205,7 +207,7 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
       // Archivia il documento nell'impresa: prima veniva analizzato e poi scartato,
       // quindi la scheda Documenti restava vuota e la verifica POS non trovava il file.
       let archiveWarning = null;
-      try {
+      if (archive) try {
         const doc = await uploadDocumentForImpresa(activeImpresa, file);
         try {
           await updateDocumentStatoAnalisi(doc.id, "analizzato");
@@ -281,7 +283,38 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
     }
   };
 
-  const runBatchAnalysis = async files => {
+  /** Documenti archiviati da rianalizzare: uno per nome (il più recente), POS esclusi. */
+  const reanalyzableDocs = (() => {
+    const byName = new Map();
+    for (const doc of imp.uploadedFiles || []) {
+      if (!doc?.storagePath) continue;
+      const nome = String(doc.name || "");
+      const isPos =
+        /(^|[^a-z])pos([^a-z]|$)|piano[\s_-]*operativo/i.test(nome) &&
+        !/annesso|allegato|dichiarazion|itp|dvr/i.test(nome);
+      if (isPos) continue;
+      byName.set(nome.toLowerCase(), doc);
+    }
+    return [...byName.values()];
+  })();
+
+  const runReanalysis = async () => {
+    setReanalyzeAsk(false);
+    const docs = reanalyzableDocs;
+    if (!docs.length || analyzing) return;
+    const files = [];
+    for (const doc of docs) {
+      const { data, error } = await supabase.storage.from("documents").download(doc.storagePath);
+      if (error || !data) {
+        files.push({ name: doc.name, error: error?.message || "File non scaricabile" });
+        continue;
+      }
+      files.push(new File([data], doc.name, { type: doc.type || data.type || "application/pdf" }));
+    }
+    await runBatchAnalysis(files, { archive: false });
+  };
+
+  const runBatchAnalysis = async (files, batchOptions = {}) => {
     if (!files.length || analyzing) return;
 
     const queue = files.map((file, idx) => ({
@@ -302,7 +335,10 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
       setBatchQueue(prev =>
         prev.map((q, idx) => (idx === i ? { ...q, status: "Analisi in corso" } : q))
       );
-      const result = await runAnalysis(file, { silentResult: true });
+      const result =
+        file instanceof File
+          ? await runAnalysis(file, { silentResult: true, ...batchOptions })
+          : { ok: false, error: file?.error || "File non disponibile" };
       if (result?.ok) {
         completed += 1;
         setBatchQueue(prev =>
@@ -377,6 +413,32 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
                 <p className="upload-plan-block" role="status">
                   {aiBlockMessage}
                 </p>
+              ) : null}
+              {aiEnabled && reanalyzableDocs.length ? (
+                <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  {reanalyzeAsk ? (
+                    <>
+                      <span style={{ fontSize: 13 }}>
+                        Rianalizzare {reanalyzableDocs.length} documenti archiviati (POS esclusi)?
+                      </span>
+                      <button type="button" className="upload-btn upload-btn-primary" onClick={runReanalysis}>
+                        Conferma
+                      </button>
+                      <button type="button" className="upload-btn upload-btn-secondary" onClick={() => setReanalyzeAsk(false)}>
+                        Annulla
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="upload-btn upload-btn-secondary"
+                      disabled={analyzing}
+                      onClick={() => setReanalyzeAsk(true)}
+                    >
+                      Rianalizza i documenti archiviati ({reanalyzableDocs.length})
+                    </button>
+                  )}
+                </div>
               ) : null}
             </div>
           </header>
