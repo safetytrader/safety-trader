@@ -413,29 +413,45 @@ export function normalizeVoce(raw: unknown, id: string): VoceVerifica {
 
 // ── Controllo deterministico delle evidenze ─────────────────────────────────────
 /** Ogni estratto deve trovarsi davvero nel POS: se la pagina è sbagliata la corregge, se non c'è lo segnala. */
+type NormPage = { page: number; norm: string; compact: string; words: Set<string> };
+
+/**
+ * L'estratto si considera presente se compare nel testo della pagina, anche con spaziature diverse
+ * (i PDF spezzano parole e celle di tabella), oppure se quasi tutte le sue parole sono nella pagina
+ * e almeno quattro parole consecutive compaiono di seguito. Un estratto inventato non passa.
+ */
+export function evidenceFound(estratto: string, page: NormPage) {
+  const n = normalizeForMatch(estratto);
+  if (!n) return false;
+  if (page.norm.includes(n)) return true;
+  const compact = n.replace(/ /g, "");
+  if (compact.length >= 15 && page.compact.includes(compact)) return true;
+  const all = n.split(" ").filter(Boolean);
+  const significant = all.filter(w => w.length >= 3);
+  if (significant.length < 4) return false;
+  const present = significant.filter(w => page.words.has(w)).length / significant.length;
+  if (present < 0.85) return false;
+  for (let i = 0; i + 4 <= all.length; i += 1) {
+    const shingle = all.slice(i, i + 4).join("");
+    if (shingle.length >= 12 && page.compact.includes(shingle)) return true;
+  }
+  return false;
+}
+
 export function verifyEvidence(voci: VoceVerifica[], posPages: PdfPage[]) {
-  const normPages = posPages.map(p => ({ page: p.page, norm: normalizeForMatch(p.text) }));
-  const findIn = (needle: string, norm: string) => {
-    if (!needle) return false;
-    if (norm.includes(needle)) return true;
-    // tolleranza per estratti lunghi: basta l'80% iniziale o un blocco centrale di 60 caratteri
-    if (needle.length > 60) {
-      const head = needle.slice(0, Math.floor(needle.length * 0.8));
-      const mid = needle.slice(Math.floor(needle.length / 2) - 30, Math.floor(needle.length / 2) + 30);
-      return norm.includes(head) || norm.includes(mid);
-    }
-    return false;
-  };
+  const normPages: NormPage[] = posPages.map(p => {
+    const norm = normalizeForMatch(p.text);
+    return { page: p.page, norm, compact: norm.replace(/ /g, ""), words: new Set(norm.split(" ")) };
+  });
 
   for (const v of voci) {
     for (const e of v.evidenze) {
-      const needle = normalizeForMatch(e.estratto);
       const cited = normPages.find(p => p.page === e.pagina);
-      if (cited && findIn(needle, cited.norm)) {
+      if (cited && evidenceFound(e.estratto, cited)) {
         e.riscontrata = true;
         continue;
       }
-      const other = normPages.find(p => findIn(needle, p.norm));
+      const other = normPages.find(p => evidenceFound(e.estratto, p));
       if (other) {
         e.pagina = other.page;
         e.riscontrata = true;
@@ -455,7 +471,9 @@ function contestoText(c: ContestoVerifica) {
     c.ruolo === "cse"
       ? "Coordinatore per l'esecuzione (verifica di idoneità del POS, art. 92, c. 1, lett. b)"
       : "Impresa affidataria (verifica di congruenza del POS, art. 97, c. 3, lett. b)";
+  const oggi = new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric" });
   return [
+    `Data della verifica: ${oggi}. Le date anteriori o uguali a oggi non sono "future".`,
     `Verificatore: ${ruolo}.`,
     `Cantiere: ${c.cantiereNome || "n.d."}${c.cantiereIndirizzo ? ` — ${c.cantiereIndirizzo}` : ""}.`,
     `Impresa esecutrice del POS: ${c.impresaNome || "n.d."}${c.impresaAttivita ? ` — lavorazioni affidate: ${c.impresaAttivita}` : ""}.`,
@@ -577,6 +595,9 @@ ${candidateText || "(nessuna)"}
 export const SYSTEM_ASL = `Sei il Tecnico della prevenzione dell'ASL (SPreSAL, ufficiale di polizia giudiziaria) nel team di verifica del POS.
 Rileggi gli esiti già corretti dal Validatore con l'occhio dell'organo di vigilanza:
 - Il POS è un documento di questo cantiere o uno standard aziendale con il frontespizio cambiato? Cerca nomi di altri cantieri, indirizzi o committenti diversi, date incoerenti, mancanza di data, revisione o firma del datore di lavoro.
+  Attenzione: il titolo dell'opera o dell'impianto (es. "Impianto di riciclo…") e l'indirizzo del cantiere (via, località) possono comparire in forme diverse nello stesso documento senza essere un'incoerenza. Segnala solo riferimenti a un cantiere, un committente o un'opera DIVERSI.
+  Errori di impaginazione (es. "Errore. Il segnalibro non è definito") sono al più un'osservazione, non rendono il documento non idoneo.
+- Non declassare una voce per problemi che riguardano altre voci: ogni rilievo va sulla voce a cui si riferisce, le questioni sull'intero documento vanno nelle osservazioni generali.
 - Le lavorazioni a rischio più alto (quota, scavi, demolizioni, spazi confinati, amianto, mezzi in movimento, interferenze) hanno procedure eseguibili o solo dichiarazioni di principio?
 - Entrando in cantiere con questo POS, cosa contesteresti? Se una voce "idoneo" non reggerebbe in ispezione, correggila.
 Correggi solo dove serve, motivando. Non citare articoli sanzionatori, sentenze o circolari.
