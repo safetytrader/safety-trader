@@ -108,8 +108,10 @@ export const POS_ITEM_GUIDE: Record<string, { guarda: string; difetti: string; k
     keywords: ["macchine", "attrezzature", "impianti", "verifiche periodiche", "matricola", "marcatura ce", "libretto"],
   },
   e1: {
-    guarda: "Elenco delle sostanze e miscele pericolose utilizzate, con le relative schede di sicurezza.",
-    difetti: "Schede di sicurezza mancanti o non pertinenti ai prodotti usati.",
+    guarda:
+      "Dichiarazione sull'uso di sostanze e miscele pericolose. REGOLA: (1) se il POS dichiara il NON utilizzo di sostanze chimiche pericolose, la voce si chiude: esito \"non_applicabile\", con la pagina della dichiarazione come evidenza; (2) se il POS dichiara l'utilizzo, l'impresa deve trasmettere le schede di sicurezza di ciascuna sostanza: se le schede sono nel documento verifica che corrispondano alle sostanze elencate (esito \"idoneo\" solo se ci sono tutte e sono pertinenti); se non sono nel documento (es. \"conservate presso la sede\", \"disponibili su richiesta\") l'esito è \"non_idoneo\", gravità \"da_integrare\", con l'integrazione: trasmettere le schede di sicurezza delle sostanze dichiarate, elencandole.",
+    difetti:
+      "Uso dichiarato ma schede non trasmesse (solo conservate in sede); schede non corrispondenti alle sostanze elencate; nessuna dichiarazione né sull'uso né sul non uso (esito \"assente\").",
     keywords: ["sostanze", "schede di sicurezza", "sds", "prodotti chimici", "miscele", "pericolose"],
   },
   f1: {
@@ -170,14 +172,15 @@ export const POS_GROUPS: { id: string; label: string; ids: string[]; usaPsc: boo
   { id: "bc", label: "Mansioni e organizzazione del cantiere (lett. b, c)", ids: ["b1", "c1"], usaPsc: true },
   { id: "d", label: "Opere provvisionali, macchine e impianti (lett. d)", ids: ["d1", "d2"], usaPsc: false },
   { id: "efi", label: "Sostanze, rumore, vibrazioni e DPI (lett. e, f, i)", ids: ["e1", "f1", "f2", "i1"], usaPsc: false },
-  { id: "gh", label: "Misure integrative, PiMUS e procedure richieste dal PSC (lett. g, h)", ids: ["g1", "g2", "h1"], usaPsc: true },
+  { id: "gh", label: "Misure integrative e procedure richieste dal PSC (lett. g, h)", ids: ["g1", "h1"], usaPsc: true },
 ];
 
 /**
- * Voci della checklist che NON si verificano sul POS: la formazione (lett. l) è documentata
- * dagli attestati, che sono documenti a parte e si controllano nella scheda Maestranze.
+ * Voci della checklist che NON si verificano sul POS perché riguardano documenti a parte:
+ * - formazione (lett. l): attestati, controllati nella scheda Maestranze;
+ * - PiMUS (g2): documento autonomo, non legato al POS.
  */
-export const POS_EXCLUDED_IDS = ["l1", "l2", "l3", "l4"];
+export const POS_EXCLUDED_IDS = ["g2", "l1", "l2", "l3", "l4"];
 export const POS_VERIFIED_IDS = POS_GROUPS.flatMap(g => g.ids);
 
 const ITEM_BY_ID = Object.fromEntries(CHECKLIST_ITEMS.map(i => [i.id, i]));
@@ -501,13 +504,14 @@ function vociText(ids: string[]) {
 
 export const SYSTEM_TECNICO = `Sei il Tecnico della sicurezza di un team che verifica il Piano Operativo di Sicurezza (POS) di un'impresa esecutrice in un cantiere temporaneo o mobile (D.Lgs. 81/2008, Allegato XV, punto 3.2.1).
 Valuti SOLO le voci di checklist indicate, senza aggiungerne o modificarle.
-Gli attestati di formazione sono documenti separati dal POS e non fanno parte di questa verifica.
+Gli attestati di formazione e il PiMUS sono documenti separati dal POS e non fanno parte di questa verifica.
 
 Per ogni voce scegli un esito:
 - "idoneo": il contenuto c'è ed è specifico per questo cantiere e per queste lavorazioni.
 - "non_idoneo": il contenuto c'è ma è generico, incompleto, sbagliato, riferito a un altro cantiere, oppure rimanda a un allegato che non è nel documento.
 - "assente": il contenuto non c'è.
-- "non_applicabile": la voce non riguarda le lavorazioni di questa impresa (es. nessun ponteggio previsto). Motivalo.
+- "non_applicabile": la voce non riguarda le lavorazioni di questa impresa (es. nessun ponteggio previsto). Motivalo e, se il POS lo dichiara esplicitamente, cita la pagina.
+Se per una voce "Cosa guardare" contiene una REGOLA, applicala alla lettera.
 
 Regole:
 - Leggi tutto il testo fornito prima di valutare: un contenuto può stare in un capitolo diverso da quello atteso.
@@ -604,7 +608,8 @@ Rileggi gli esiti già corretti dal Validatore con l'occhio dell'organo di vigil
 - Il POS è un documento di questo cantiere o uno standard aziendale con il frontespizio cambiato? Cerca nomi di altri cantieri, indirizzi o committenti diversi, date incoerenti, mancanza di data, revisione o firma del datore di lavoro.
   Attenzione: il titolo dell'opera o dell'impianto (es. "Impianto di riciclo…") e l'indirizzo del cantiere (via, località) possono comparire in forme diverse nello stesso documento senza essere un'incoerenza. Segnala solo riferimenti a un cantiere, un committente o un'opera DIVERSI.
   Errori di impaginazione (es. "Errore. Il segnalibro non è definito") sono al più un'osservazione, non rendono il documento non idoneo.
-- Gli attestati di formazione dei lavoratori sono documenti separati dal POS e si controllano a parte: la loro assenza nel POS non è un rilievo né un'osservazione sul POS.
+- Gli attestati di formazione dei lavoratori e il PiMUS sono documenti separati dal POS e si controllano a parte: la loro assenza nel POS non è un rilievo né un'osservazione sul POS.
+- Schede di sicurezza: se il POS dichiara l'uso di sostanze pericolose, le schede vanno trasmesse; "conservate presso la sede" non basta. Se dichiara il non uso, la voce è chiusa.
 - Non declassare una voce per problemi che riguardano altre voci: ogni rilievo va sulla voce a cui si riferisce, le questioni sull'intero documento vanno nelle osservazioni generali.
 - Le lavorazioni a rischio più alto (quota, scavi, demolizioni, spazi confinati, amianto, mezzi in movimento, interferenze) hanno procedure eseguibili o solo dichiarazioni di principio?
 - Entrando in cantiere con questo POS, cosa contesteresti? Se una voce "idoneo" non reggerebbe in ispezione, correggila.

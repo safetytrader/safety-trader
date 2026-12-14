@@ -453,8 +453,8 @@ export function PosVerificaPanel({
 
           {verifica.sintesi ? <p className="pv-sintesi">{verifica.sintesi}</p> : null}
           <p className="pv-note">
-            Lettera l (informazione e formazione) esclusa dalla verifica del POS: si valuta sugli attestati
-            nella scheda Maestranze e la conferma non modifica quelle voci.
+            Voci g2 (PiMUS) e lettera l (formazione) escluse dalla verifica del POS: sono documenti a parte. La formazione si valuta sugli attestati
+            nella scheda Maestranze e la conferma non modifica queste voci.
           </p>
           {verifica.osservazioni.length ? (
             <div className="pv-box">
@@ -565,7 +565,7 @@ export function PosVerificaPanel({
           <div className="pv-footer">
             <span>
               Confermando, gli esiti aggiornano le voci a–i della checklist (idoneo = SÌ, non idoneo / assente =
-              NO, non applicabile = N.A.) con i riferimenti di pagina. Le voci l restano invariate.
+              NO, non applicabile = N.A.) con i riferimenti di pagina. Le voci g2 e l restano invariate.
             </span>
             <button type="button" className="pv-btn" onClick={() => void conferma()} disabled={saving || running}>
               {saving ? "Salvataggio…" : verifica.stato === "confermata" ? "Salva modifiche" : "Conferma verifica"}
