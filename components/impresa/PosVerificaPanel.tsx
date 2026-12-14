@@ -135,6 +135,14 @@ export function PosVerificaPanel({
   const [error, setError] = useState<string | null>(null);
   const [hasPsc, setHasPsc] = useState<boolean | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // Risultati parziali della verifica in corso: se un passaggio fallisce, "Riprendi" rifà solo quello
+  const partialRef = useRef<{
+    key: string;
+    gruppi: Record<string, { voci: VoceVerifica[]; avvisi: string[] }>;
+    validate?: VoceVerifica[];
+    costo: number;
+  } | null>(null);
+  const [canResume, setCanResume] = useState(false);
 
   useEffect(() => {
     if (!docId && defaultDoc?.id) setDocId(defaultDoc.id);
@@ -184,6 +192,7 @@ export function PosVerificaPanel({
     setError(null);
     setProgress([]);
     setRunning(true);
+    setCanResume(false);
     try {
       log("Lettura del POS…");
       const pos = await readPos();
@@ -193,28 +202,55 @@ export function PosVerificaPanel({
       log(`POS letto: ${pos.pages.length} pagine con testo.`);
 
       const base = { impresaId, ruolo, posFileName: pos.name, posPages: pos.pages, documentId: pos.documentId };
-      let costo = 0;
-      const avvisi: string[] = [];
-      const voci: VoceVerifica[] = [];
+      const key = `${pos.documentId || pos.name}|${ruolo}|${pos.pages.length}`;
+      if (!partialRef.current || partialRef.current.key !== key) {
+        partialRef.current = { key, gruppi: {}, costo: 0 };
+      }
+      const partial = partialRef.current;
 
       log("1/3 Tecnico della sicurezza: valutazione delle voci…");
-      const queue = [...POS_GROUPS];
+      const queue = POS_GROUPS.filter(g => {
+        if (partial.gruppi[g.id]) {
+          log(`   ✓ ${g.label} (già fatto)`);
+          return false;
+        }
+        return true;
+      });
+      let primoErrore: unknown = null;
       const workers = Array.from({ length: 3 }, async () => {
         while (queue.length) {
           const g = queue.shift()!;
-          const data = await withRetry(() => callStep({ ...base, step: "tecnico", groupId: g.id }));
-          voci.push(...((data.voci as VoceVerifica[]) || []));
-          avvisi.push(...((data.avvisi as string[]) || []));
-          costo += Number(data.costoEur) || 0;
-          log(`   ✓ ${g.label}`);
+          try {
+            const data = await withRetry(() => callStep({ ...base, step: "tecnico", groupId: g.id }));
+            partial.gruppi[g.id] = {
+              voci: (data.voci as VoceVerifica[]) || [],
+              avvisi: (data.avvisi as string[]) || [],
+            };
+            partial.costo += Number(data.costoEur) || 0;
+            log(`   ✓ ${g.label}`);
+          } catch (err) {
+            primoErrore = primoErrore || err;
+            log(`   ✗ ${g.label}: ${err instanceof Error ? err.message : "errore"}`);
+          }
         }
       });
       await Promise.all(workers);
+      if (primoErrore) throw primoErrore;
+
+      const voci = POS_GROUPS.flatMap(g => partial.gruppi[g.id]?.voci || []);
+      const avvisi = POS_GROUPS.flatMap(g => partial.gruppi[g.id]?.avvisi || []);
       const ordinate = CHECKLIST_ITEMS.map(i => voci.find(v => v.id === i.id)).filter(Boolean) as VoceVerifica[];
 
-      log("2/3 Validatore: ricontrollo degli esiti sulle pagine citate…");
-      const val = await withRetry(() => callStep({ ...base, step: "validatore", voci: ordinate }));
-      costo += Number(val.costoEur) || 0;
+      if (!partial.validate) {
+        log("2/3 Validatore: ricontrollo degli esiti sulle pagine citate…");
+        const val = await withRetry(() => callStep({ ...base, step: "validatore", voci: ordinate }));
+        partial.validate = (val.voci as VoceVerifica[]) || ordinate;
+        partial.costo += Number(val.costoEur) || 0;
+      } else {
+        log("2/3 Validatore: già fatto");
+      }
+      const val = { voci: partial.validate };
+      let costo = partial.costo;
 
       log("3/3 Tecnico ASL: rilettura da organo di vigilanza…");
       const asl = await withRetry(() =>
@@ -228,6 +264,7 @@ export function PosVerificaPanel({
       );
       costo += Number(asl.costoEur) || 0;
       log(`Verifica completata. Costo AI: € ${costo.toFixed(3).replace(".", ",")}`);
+      partialRef.current = null;
 
       setVerifica({
         id: (asl.verificaId as string) || null,
@@ -243,6 +280,7 @@ export function PosVerificaPanel({
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verifica non riuscita.");
+      setCanResume(Boolean(partialRef.current));
     } finally {
       setRunning(false);
     }
@@ -369,7 +407,7 @@ export function PosVerificaPanel({
           onClick={() => void run()}
           disabled={running || (!localFile && !docId)}
         >
-          {running ? "Verifica in corso…" : verifica ? "Nuova verifica" : "Avvia verifica"}
+          {running ? "Verifica in corso…" : canResume ? "Riprendi verifica" : verifica ? "Nuova verifica" : "Avvia verifica"}
         </button>
       </div>
 
@@ -380,7 +418,7 @@ export function PosVerificaPanel({
         </p>
       ) : null}
       <p className="pv-note">
-        Costo indicativo: 0,10–0,50 € di credito AI per un POS di 50–100 pagine. Durata: 1–3 minuti.
+        Costo indicativo: 0,10–0,50 € di credito AI per un POS di 50–100 pagine. Durata: 2–5 minuti.
       </p>
 
       {progress.length ? (

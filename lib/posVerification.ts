@@ -167,7 +167,8 @@ export const POS_ITEM_GUIDE: Record<string, { guarda: string; difetti: string; k
 /** Gruppi di voci valutati insieme dal Tecnico (una chiamata per gruppo). */
 export const POS_GROUPS: { id: string; label: string; ids: string[]; usaPsc: boolean }[] = [
   { id: "a", label: "Dati dell'impresa e figure (lett. a)", ids: ["a1", "a2", "a3", "a4", "a5", "a6", "a7"], usaPsc: false },
-  { id: "bcd", label: "Mansioni, organizzazione, opere provvisionali e macchine (lett. b, c, d)", ids: ["b1", "c1", "d1", "d2"], usaPsc: true },
+  { id: "bc", label: "Mansioni e organizzazione del cantiere (lett. b, c)", ids: ["b1", "c1"], usaPsc: true },
+  { id: "d", label: "Opere provvisionali, macchine e impianti (lett. d)", ids: ["d1", "d2"], usaPsc: false },
   { id: "efi", label: "Sostanze, rumore, vibrazioni e DPI (lett. e, f, i)", ids: ["e1", "f1", "f2", "i1"], usaPsc: false },
   { id: "gh", label: "Misure integrative, PiMUS e procedure richieste dal PSC (lett. g, h)", ids: ["g1", "g2", "h1"], usaPsc: true },
   { id: "l", label: "Informazione e formazione (lett. l)", ids: ["l1", "l2", "l3", "l4"], usaPsc: false },
@@ -179,7 +180,7 @@ const VALID_GRAVITA: Gravita[] = ["bloccante", "da_integrare", "osservazione"];
 
 // ── Limiti di testo ────────────────────────────────────────────────────────────
 export const MAX_POS_CHARS = 380_000; // ~100 pagine dense
-const MAX_PSC_CHARS = 140_000;
+const MAX_PSC_CHARS = 100_000;
 const MAX_CITED_CHARS = 90_000;
 
 // ── Testo ─────────────────────────────────────────────────────────────────────
@@ -316,7 +317,7 @@ export async function callModelJson(
   else body.temperature = 0.1;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 55_000);
+  const timer = setTimeout(() => controller.abort(), 240_000);
   let response: Response;
   try {
     response = await fetch("https://api.openai.com/v1/responses", {

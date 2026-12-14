@@ -32,7 +32,7 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300; // Fluid Compute attivo: fino a 300 s anche sul piano Hobby
 
 type Step = "tecnico" | "validatore" | "asl";
 
