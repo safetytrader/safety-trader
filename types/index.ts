@@ -49,6 +49,8 @@ export type Maestranza = {
   mdt?: string | boolean;
   ple?: string | boolean;
   gruista?: string | boolean;
+  /** Lavori in quota / DPI III categoria */
+  quota?: string;
   unilav?: string;
 };
 

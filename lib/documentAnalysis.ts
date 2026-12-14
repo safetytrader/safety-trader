@@ -10,6 +10,15 @@ import {
 import { findExistingWorkerForHealthCertificate } from "@/lib/workerHealthMatch";
 
 /** Chiavi allegati nel DB app (testo completo) */
+/** Nomine che spuntano un allegato dell'impresa */
+const NOMINA_ALLEGATI = {
+  NOMINA_MEDICO_COMPETENTE: "Nomina medico competente",
+  NOMINA_RSPP: "Nomina RSPP e formazione",
+  NOMINA_RLS: "Nomina RLS e formazione",
+  NOMINA_ANTINCENDIO: "Nomina addetti Antincendio",
+  NOMINA_PRIMO_SOCCORSO: "Nomina addetti Primo Soccorso",
+};
+
 export const ALLEGATI_KEY_MAP = {
   durc: "D.U.R.C.",
   visura: "Visura Camerale (CC.I.AA.)",
@@ -477,6 +486,8 @@ function normalizeExtractedData(raw = {}) {
     data_proroga: raw.data_proroga ?? null,
     data_inizio: raw.data_inizio ?? null,
     data_fine: raw.data_fine ?? null,
+    documento_parziale:
+      raw.documento_parziale === true || raw.documento_parziale === "true" ? true : null,
     ente: raw.ente ?? null,
     corso: raw.corso ?? null,
     tipo_contratto: raw.tipo_contratto ?? null,
@@ -511,6 +522,8 @@ const COURSE_LABELS = {
   ple: "PLE",
   gruista: "Gru",
   confinati: "Spazi confinati",
+  quota: "Lavori in quota / DPI III cat.",
+  datoreLavoro: "Datore di lavoro",
   rls: "RLS",
 };
 
@@ -709,6 +722,7 @@ const MAESTRANZA_EXPIRING_FIELDS = new Set([
   "ple",
   "gruista",
   "confinati",
+  "quota",
 ]);
 
 const MAESTRANZA_BOOLEAN_FIELDS = new Set(["formazioneBase", "dpi"]);
@@ -905,6 +919,64 @@ export function resolveWorkerCourseFieldValue(extracted = {}, courseKey, mapping
 const GENERIC_FORMATION_ONLY_RE =
   /(^|\s)(corso|formazione|sicurezza|art\.?\s*37|d\.?lgs\.?\s*81\/?08|accordo\s+stato[\s-]regioni)(\s|$)/;
 
+/**
+ * Documenti dell'impresa che non sono attestati né nomine: si riconoscono prima di tutto,
+ * altrimenti parole come "per accettazione" o "RLS" li mandano nella casella sbagliata.
+ */
+const STRONG_DOC_RULES = [
+  {
+    type: "PRESA_VISIONE_PSC",
+    patterns: [
+      /presa[\s_-]*visione.{0,60}\bpsc\b/,
+      /presa[\s_-]*visione.{0,60}piano di sicurezza e coordinamento/,
+      /\bpsc\b.{0,60}presa[\s_-]*visione/,
+    ],
+  },
+  {
+    type: "DICHIARAZIONE_ITP",
+    patterns: [
+      /idoneita tecnico[\s-]*professionale/,
+      /allegato[\s_-]*xvii\b/,
+      /\ball\.?[\s_-]*xvii\b/,
+      /(^|[^a-z])itp([^a-z]|$)/,
+    ],
+  },
+  {
+    type: "DICHIARAZIONE_ART14",
+    patterns: [
+      /dichiarazione.{0,40}art(icolo)?\.?[\s_-]*14\b/,
+      /art(icolo)?\.?[\s_-]*14\b.{0,60}(sospension|provvediment)/,
+      /provvediment[io] di sospensione/,
+    ],
+  },
+  { type: "DOMA", patterns: [/(^|[^a-z])doma([^a-z]|$)/, /organico medio annuo/] },
+  {
+    type: "PATENTE_CREDITI",
+    patterns: [/patente[\s_-]+(a[\s_-]+)?(crediti|punti)/],
+  },
+  {
+    type: "POLIZZA_RCT",
+    patterns: [/(^|[^a-z])rc[to]([^a-z]|$)/, /responsabilita civile/, /\bpolizza\b/],
+  },
+  {
+    type: "DVR",
+    patterns: [/(^|[^a-z])dvr([^a-z]|$)/, /documento (di )?valutazione (dei )?rischi/],
+    unless: /piano operativo|(^|[^a-z])pos([^a-z]|$)/,
+  },
+  {
+    type: "DOCUMENTO_IDENTITA",
+    patterns: [/carta d.?identita/, /documento d.?identita/, /\bpassaporto\b/],
+  },
+];
+
+function matchStrongDocRule(text) {
+  for (const rule of STRONG_DOC_RULES) {
+    if (rule.unless && rule.unless.test(text)) continue;
+    if (rule.patterns.some(pattern => pattern.test(text))) return rule.type;
+  }
+  return null;
+}
+
 const DOC_CLASSIFICATION_RULES = [
   {
     type: "UNILAV",
@@ -1001,6 +1073,30 @@ const DOC_CLASSIFICATION_RULES = [
   { type: "PONTEGGI", patterns: [/ponteggi/, /ponteggio metallico/] },
   { type: "SPAZI_CONFINATI", patterns: [/spazi confinati/, /ambienti confinati/] },
   {
+    type: "LAVORI_QUOTA",
+    patterns: [
+      /lavori[\s_-]*(in[\s_-]*)?quota/,
+      /dpi[\s_-]*(di[\s_-]*)?(iii|3|terza)[\s_^°a]*cat/,
+      /anticaduta/,
+      /cadute? dall.?alto/,
+    ],
+  },
+  {
+    type: "CORSO_DATORE_LAVORO",
+    patterns: [
+      /(formazione|corso|aggiornamento).{0,20}datori? di lavoro/,
+      /(^|[^a-z])ddl([^a-z]|$)/,
+    ],
+  },
+  {
+    type: "FORMAZIONE_BASE_SPECIFICA",
+    patterns: [
+      /(^|[^a-z])fgfs([^a-z]|$)/,
+      /generale\s*(e|ed|\+)\s*specifica/,
+      /modulo generale.*modulo specifico/,
+    ],
+  },
+  {
     type: "FORMAZIONE_BASE_SPECIFICA",
     patterns: [
       /formazione lavoratori/,
@@ -1017,7 +1113,7 @@ const DOC_CLASSIFICATION_RULES = [
 ];
 
 const FORMAZIONE_EXCLUSION_RE =
-  /(\brls\b|preposto|antincendio|primo soccorso|\bgru\b|escavatore|macchine movimento terra|\bple\b|ponteggi)/;
+  /(\brls\b|preposto|antincendio|primo soccorso|\bgru\b|escavatore|macchine movimento terra|\bple\b|ponteggi|lavori[\s_-]*(in[\s_-]*)?quota|anticaduta|datori? di lavoro)/;
 
 const NOMINA_DESIGNATION_RE =
   /\b(nomina|designazione|incarico|incaricat[oa]|designat[oa]|conferimento\s+incarico|per\s+accettazione|firma\s+per\s+accettazione|lavoratore\s+incaricat[oa]|addett[oa]\s+designat[oa])\b/;
@@ -1084,6 +1180,7 @@ function hasNominaDesignationSignals(text) {
 }
 
 function resolveNominaSubtype(text) {
+  if (/medico\s+competente/.test(text)) return "NOMINA_MEDICO_COMPETENTE";
   if (/primo\s+soccorso|pronto\s+soccorso|\bps\b/.test(text)) {
     return "NOMINA_PRIMO_SOCCORSO";
   }
@@ -1113,12 +1210,15 @@ export function resolveDocumentTypeWithPriority(payload = {}, fileName = "") {
       .replace(/[\u0300-\u036f]/g, "")
   );
 
+  const strong = matchStrongDocRule(text);
+  if (strong) return strong;
+
   const isNomina = hasNominaDesignationSignals(text);
   const isTraining = hasTrainingAttestationSignals(text, extracted);
 
   if (isNomina && !isTraining) {
     const aiType = String(payload.document_type || "").toUpperCase();
-    if (aiType.startsWith("NOMINA_")) return aiType;
+    if (aiType.startsWith("NOMINA_") && aiType !== "NOMINA_GENERICA_SICUREZZA") return aiType;
     return resolveNominaSubtype(text);
   }
 
@@ -1366,6 +1466,13 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
 
   if (type.startsWith("NOMINA_")) {
     mappingWarnings.push(...NOMINA_ANALYSIS_WARNINGS);
+    const nominaAllegato = NOMINA_ALLEGATI[type];
+    if (nominaAllegato) {
+      updates.allegati[nominaAllegato] = true;
+      if (type === "NOMINA_RSPP" || type === "NOMINA_RLS") {
+        mappingWarnings.push(`Allegato "${nominaAllegato}": nomina presente, verificare anche l'attestato di formazione.`);
+      }
+    }
     return { updates, mappingWarnings };
   }
 
@@ -1430,7 +1537,59 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
       updates.allegati["Verbali consegna DPI"] = true;
       break;
     }
+    case "DVR": {
+      if (extracted.documento_parziale === true) {
+        mappingWarnings.push(
+          "DVR: è stata caricata solo una parte (es. pagina delle firme). Allegato \"D.V.R. (integrale)\" non spuntato."
+        );
+      } else {
+        updates.allegati["D.V.R. (integrale)"] = true;
+      }
+      break;
+    }
+    case "DICHIARAZIONE_ART14":
+      updates.allegati["Dichiarazione art. 14 D.Lgs. 81/08"] = true;
+      break;
+    case "DOMA":
+      updates.allegati["D.O.M.A."] = true;
+      break;
+    case "DICHIARAZIONE_ITP":
+      updates.allegati["Dichiarazione ITP (All. XVII)"] = true;
+      break;
+    case "PATENTE_CREDITI":
+      updates.allegati["Patente a crediti"] = true;
+      break;
+    case "PRESA_VISIONE_PSC":
+      updates.allegati["Presa visione PSC del RLS"] = true;
+      break;
+    case "POLIZZA_RCT": {
+      updates.allegati["Polizza RCT/RCO"] = true;
+      if (scadenzaApp) {
+        updates.allegatiScadenze["Polizza RCT/RCO"] = scadenzaApp;
+      } else {
+        mappingWarnings.push("Polizza RCT/RCO: data di scadenza non trovata, inserirla a mano.");
+      }
+      break;
+    }
+    case "DOCUMENTO_IDENTITA":
+      mappingWarnings.push(
+        "Documento d'identità: se è del legale rappresentante, spuntare a mano l'allegato \"C.I. legale rappresentante\"."
+      );
+      break;
+    case "CORSO_DATORE_LAVORO": {
+      updates.allegati["Formazione datore di lavoro"] = true;
+      const ddl = resolveWorkerCourseFieldValue(extracted, "datoreLavoro", mappingWarnings);
+      if (ddl) updates.allegatiScadenze["Formazione datore di lavoro"] = toAppDateFromIso(ddl);
+      break;
+    }
+    case "LAVORI_QUOTA": {
+      const quota = resolveWorkerCourseFieldValue(extracted, "quota", mappingWarnings);
+      const w = workerFromExtracted(extracted, quota ? { quota } : {});
+      if (w) updates.maestranze.push(w);
+      break;
+    }
     case "RLS": {
+      updates.allegati["Nomina RLS e formazione"] = true;
       const rls = resolveWorkerCourseFieldValue(extracted, "rls", mappingWarnings);
       const w = workerFromExtracted(extracted, rls ? { rls } : { rls: true });
       if (w) updates.maestranze.push(w);
@@ -1441,6 +1600,10 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
     }
     case "RSPP":
     case "ASPP": {
+      if (type === "RSPP") {
+        updates.allegati["Nomina RSPP e formazione"] = true;
+        mappingWarnings.push('Allegato "Nomina RSPP e formazione": attestato presente, verificare anche la nomina.');
+      }
       mappingWarnings.push(
         `${type}: documento riconosciuto; campo maestranza non configurato per aggiornamento automatico.`
       );

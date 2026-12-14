@@ -42,6 +42,7 @@ const MAESTRANZE_OPTIONAL_COLS = [
   { key: "ple", label: "PLE", scadType: "ple" },
   { key: "gruista", label: "Gru", scadType: "gruista" },
   { key: "confinati", label: "Spazi Confinati", scadType: "confinati" },
+  { key: "quota", label: "Quota / DPI III", scadType: "quota" },
 ];
 
 function isBoolChecked(v) {

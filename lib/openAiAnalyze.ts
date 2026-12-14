@@ -50,7 +50,18 @@ summary massimo 200 caratteri.
 warnings massimo 5 elementi.
 Nessun riferimento pagina, excerpt, checklist_evidence o updates.
 
-document_type: DURC | POS | VISURA | FORMAZIONE_BASE | FORMAZIONE_SPECIFICA | FORMAZIONE_BASE_SPECIFICA | IDONEITA | UNILAV | PREPOSTO | ANTINCENDIO | PRIMO_SOCCORSO | PONTEGGI | MMT | PLE | GRU | SPAZI_CONFINATI | NOMINA_PRIMO_SOCCORSO | NOMINA_ANTINCENDIO | NOMINA_PREPOSTO | NOMINA_RLS | NOMINA_RSPP | NOMINA_ASPP | NOMINA_GENERICA_SICUREZZA | ALTRO
+document_type: DURC | POS | VISURA | FORMAZIONE_BASE | FORMAZIONE_SPECIFICA | FORMAZIONE_BASE_SPECIFICA | IDONEITA | UNILAV | PREPOSTO | ANTINCENDIO | PRIMO_SOCCORSO | PONTEGGI | MMT | PLE | GRU | SPAZI_CONFINATI | LAVORI_QUOTA | CORSO_DATORE_LAVORO | DVR | DICHIARAZIONE_ART14 | DOMA | DICHIARAZIONE_ITP | PATENTE_CREDITI | POLIZZA_RCT | PRESA_VISIONE_PSC | DOCUMENTO_IDENTITA | NOMINA_PRIMO_SOCCORSO | NOMINA_ANTINCENDIO | NOMINA_PREPOSTO | NOMINA_RLS | NOMINA_RSPP | NOMINA_ASPP | NOMINA_MEDICO_COMPETENTE | NOMINA_GENERICA_SICUREZZA | ALTRO
+
+Documenti dell'impresa (NON sono POS, NON sono attestati):
+- DVR: documento di valutazione dei rischi dell'impresa (art. 28). Se è caricata solo una parte (pagina delle firme, frontespizio, indice) metti documento_parziale = true.
+- DICHIARAZIONE_ART14: dichiarazione di assenza di provvedimenti di sospensione (art. 14 D.Lgs. 81/08).
+- DOMA: dichiarazione dell'organico medio annuo.
+- DICHIARAZIONE_ITP: dichiarazione/autocertificazione di idoneità tecnico-professionale (Allegato XVII). NON è un POS anche se è un annesso del POS.
+- PATENTE_CREDITI: patente a crediti / patente a punti o ricevuta della sua richiesta (art. 27).
+- POLIZZA_RCT: polizza assicurativa RCT/RCO: impresa, ente (compagnia), data_emissione, data_scadenza (fine della copertura).
+- PRESA_VISIONE_PSC: dichiarazione del RLS di presa visione / consultazione sul PSC (NON è un attestato RLS).
+- DOCUMENTO_IDENTITA: carta d'identità, passaporto, patente di guida: lavoratore = intestatario.
+Il POS è solo il Piano Operativo di Sicurezza: non usare POS per i suoi annessi o per altri documenti.
 
 Estrai solo campi pertinenti al tipo:
 - DURC: impresa, codice_fiscale_impresa, data_emissione, data_scadenza, ente
@@ -61,6 +72,8 @@ Estrai solo campi pertinenti al tipo:
 - PREPOSTO (priorità su formazione lavoratori): lavoratore, codice_fiscale_lavoratore, corso, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore
 - ANTINCENDIO (priorità su formazione lavoratori): lavoratore, codice_fiscale_lavoratore, corso, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore, livello (1/2/3 secondo D.M. 02/09/2021; per attestati precedenti rischio basso/medio/elevato)
 - GRU (priorità su formazione lavoratori): lavoratore, codice_fiscale_lavoratore, corso, attrezzatura, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore
+- LAVORI_QUOTA (priorità su formazione lavoratori): attestato lavori in quota / uso DPI anticaduta di III categoria; stessi campi degli attestati (lavoratore, codice_fiscale_lavoratore, corso, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore)
+- CORSO_DATORE_LAVORO (priorità su formazione lavoratori): corso del datore di lavoro (Accordo Stato-Regioni 2025, anche modulo cantieri); stessi campi degli attestati. NON è il corso RSPP-datore di lavoro (quello è RSPP)
 - FORMAZIONE_* (solo attestati lavoratori, NON preposto/antincendio/gru): lavoratore, codice_fiscale_lavoratore, corso, durata_ore, rischio (basso/medio/alto/non indicato), data_erogazione, data_inizio, data_fine, data_scadenza (solo se espressa nel documento), soggetto_formatore, tipo_formazione (generale/specifica/generale_specifica)
 
 Classificazione NOMINA/DESIGNAZIONE (priorità massima su attestati formativi):
@@ -69,6 +82,7 @@ Se il documento è lettera di nomina/designazione/incarico SENZA attestato di fr
 - nomina/designazione addetto antincendio → NOMINA_ANTINCENDIO (NON ANTINCENDIO)
 - nomina/designazione preposto → NOMINA_PREPOSTO (NON PREPOSTO)
 - nomina RLS → NOMINA_RLS; nomina RSPP → NOMINA_RSPP; nomina ASPP → NOMINA_ASPP
+- nomina medico competente → NOMINA_MEDICO_COMPETENTE
 - altra nomina sicurezza → NOMINA_GENERICA_SICUREZZA
 Una nomina/designazione NON aggiorna scadenze formative.
 
@@ -84,7 +98,7 @@ Se titolo/corso contiene gru, gru a torre, gru mobile, conduzione di gru, addett
 Classificazione formazione lavoratori:
 - FORMAZIONE_BASE: solo formazione generale/modulo generale/corso generale lavoratori, tipicamente 4 ore, SENZA formazione specifica o rischio specifico nel titolo.
 - FORMAZIONE_SPECIFICA: solo formazione specifica/modulo specifico/rischio basso-medio-alto, NON attestato unico completo generale+specifica.
-- FORMAZIONE_BASE_SPECIFICA: attestato unico completo lavoratori (generale+specifica insieme), es. corso lavoratori rischio alto 16 ore, rischio medio 12 ore, rischio basso 8 ore, formazione lavoratori completa, contiene sia modulo generale sia specifico.
+- FORMAZIONE_BASE_SPECIFICA: attestato unico completo lavoratori (generale+specifica insieme, anche sigla FGFS), es. corso lavoratori rischio alto 16 ore, rischio medio 12 ore, rischio basso 8 ore, formazione lavoratori completa, contiene sia modulo generale sia specifico.
 Se l'attestato riporta un corso lavoratori completo di durata 8, 12 o 16 ore, oppure rischio basso/medio/alto complessivo, considera il documento come formazione generale + specifica e restituisci document_type FORMAZIONE_BASE_SPECIFICA.
 Se il tipo di formazione non è chiaro, usa ALTRO e aggiungi warning.
 
@@ -116,7 +130,8 @@ Schema:
     "rischio": null,
     "soggetto_formatore": null,
     "tipo_formazione": null,
-    "attrezzatura": null
+    "attrezzatura": null,
+    "documento_parziale": null
   },
   "warnings": []
 }`;

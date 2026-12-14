@@ -15,6 +15,7 @@ const OPTIONAL_COLS = [
   { key: "ple", label: "PLE", scadType: "ple" },
   { key: "gruista", label: "Gru", scadType: "gruista" },
   { key: "confinati", label: "Spazi Confinati", scadType: "confinati" },
+  { key: "quota", label: "Quota / DPI III", scadType: "quota" },
 ];
 
 export const emptyMaestranza = () => ({
@@ -33,6 +34,7 @@ export const emptyMaestranza = () => ({
   ple: "",
   gruista: "",
   confinati: "",
+  quota: "",
 });
 
 const hasVal = v => v != null && String(v).trim() !== "";
@@ -353,6 +355,11 @@ export function MaestranzaFormFields({ form, setForm }) {
             label="Spazi Confinati"
             value={form.confinati}
             onChange={v => setForm(p => ({ ...p, confinati: v }))}
+          />
+          <MaestranzeFormField
+            label="Lavori in quota / DPI III cat."
+            value={form.quota}
+            onChange={v => setForm(p => ({ ...p, quota: v }))}
           />
         </div>
       </div>

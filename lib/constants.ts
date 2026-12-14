@@ -40,6 +40,11 @@ export const ALLEGATI_CONFIG = [
   { key:"Verbali consegna DPI", sinonimi:"DPI, consegna DPI, verbale consegna dispositivi protezione" },
   { key:"UNILAV", sinonimi:"UNILAV, comunicazione assunzione, contratto lavoro" },
   { key:"Nomina RLS e formazione", sinonimi:"RLS, rappresentante lavoratori sicurezza, RLST" },
+  { key:"Presa visione PSC del RLS", sinonimi:"presa visione PSC, consultazione RLS sul PSC, art. 102" },
+  { key:"Dichiarazione ITP (All. XVII)", sinonimi:"idoneità tecnico professionale, dichiarazione ITP, allegato XVII" },
+  { key:"Patente a crediti", sinonimi:"patente a crediti, patente a punti, art. 27" },
+  { key:"Polizza RCT/RCO", sinonimi:"polizza RCT, polizza RCO, responsabilità civile", scadenza:true, scadenzaNote:"Controllare la data di scadenza della copertura" },
+  { key:"Formazione datore di lavoro", sinonimi:"corso datore di lavoro, formazione DdL, modulo cantieri", scadenza:true, scadenzaNote:"Accordo Stato-Regioni 17/04/2025: aggiornamento ogni 5 anni" },
 ];
 
 export const ALLEGATI = ALLEGATI_CONFIG.map(a=>a.key);
@@ -65,6 +70,8 @@ export const FORMATION_SCADENZA = {
   mdt: 5, // Attrezzature (ASR 2025, ex ASR 22/02/2012): aggiornamento 4 ore ogni 5 anni
   ple: 5,
   gruista: 5,
+  quota: 5, // Lavori in quota / DPI III categoria: stessa periodicità delle PLE (scelta dello studio)
+  datoreLavoro: 5, // Datore di lavoro (ASR 2025): aggiornamento ogni 5 anni
 };
 
 export const FORMATION_RULES = `SCADENZE FORMAZIONE (Accordo Stato-Regioni 17/04/2025 e norme collegate):
@@ -76,6 +83,8 @@ export const FORMATION_RULES = `SCADENZE FORMAZIONE (Accordo Stato-Regioni 17/04
 - Ponteggi (All. XXI D.Lgs. 81/08): aggiornamento 4 ore ogni 4 anni
 - Attrezzature (PLE, gru, macchine movimento terra): aggiornamento 4 ore ogni 5 anni
 - Spazi confinati: aggiornamento ogni 5 anni
+- Lavori in quota / DPI III categoria: aggiornamento ogni 5 anni (come PLE)
+- Datore di lavoro (ASR 2025, modulo cantieri compreso): aggiornamento ogni 5 anni
 - Idoneità sanitaria: scadenza indicata dal medico competente`;
 
 export const ALLEGATI_PROMPT = ALLEGATI_CONFIG.map(a=>`"${a.key}" (anche: ${a.sinonimi})`).join("\n");
@@ -84,4 +93,7 @@ export const DOC_RULES = `RICONOSCIMENTO DOCUMENTI:
 - DVR / valutazione rischi → documenta g1
 - D.O.M.A. = dichiarazione organico medio annuo (NON registro macchine)
 - Dichiarazione art.14 = assenza provvedimenti sospensione
-- Attestati/certificati formazione → campi maestranza`;
+- Attestati/certificati formazione → campi maestranza
+- Dichiarazione idoneità tecnico-professionale (All. XVII) → NON è un POS
+- DVR (anche solo pagina firme) → NON è un POS
+- Presa visione del PSC da parte del RLS → NON è un attestato RLS`;

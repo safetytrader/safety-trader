@@ -101,9 +101,25 @@ export function buildDocumentHints(fileName = "", text = "") {
   if (/durc|regolarita\s+contributiva|documento\s+unico/.test(sample)) {
     hints.push("DURC");
   }
-  if (/pos|piano\s+operativo\s+di\s+sicurezza|piano\s+operativo/.test(sample)) {
+  const isOtherCompanyDoc =
+    /idoneita\s+tecnico[\s-]*professionale|allegato\s+xvii|\bdvr\b|valutazione\s+dei\s+rischi|presa\s+visione/.test(
+      sample
+    );
+  if (/piano\s+operativo\s+di\s+sicurezza/.test(sample) || (!isOtherCompanyDoc && /\bpos\b/.test(sample))) {
     hints.push("POS");
   }
+  if (/\bdvr\b|documento\s+(di\s+)?valutazione\s+(dei\s+)?rischi/.test(sample)) hints.push("DVR");
+  if (/idoneita\s+tecnico[\s-]*professionale|allegato\s+xvii/.test(sample)) hints.push("DICHIARAZIONE_ITP");
+  if (/art(icolo)?\.?\s*14\b.{0,80}(sospension|provvediment)/.test(sample)) hints.push("DICHIARAZIONE_ART14");
+  if (/\bdoma\b|organico\s+medio\s+annuo/.test(sample)) hints.push("DOMA");
+  if (/patente\s+(a\s+)?(crediti|punti)/.test(sample)) hints.push("PATENTE_CREDITI");
+  if (/\brct\b|\brco\b|responsabilita\s+civile|polizza/.test(sample)) hints.push("POLIZZA_RCT");
+  if (/presa\s+visione.{0,80}(\bpsc\b|piano\s+di\s+sicurezza\s+e\s+coordinamento)/.test(sample)) {
+    hints.push("PRESA_VISIONE_PSC");
+  }
+  if (/carta\s+d.?identita|documento\s+d.?identita|passaporto/.test(sample)) hints.push("DOCUMENTO_IDENTITA");
+  if (/lavori\s+in\s+quota|anticaduta|dpi\s+(di\s+)?(iii|3|terza)/.test(sample)) hints.push("LAVORI_QUOTA");
+  if (/(formazione|corso|aggiornamento).{0,20}datori?\s+di\s+lavoro/.test(sample)) hints.push("CORSO_DATORE_LAVORO");
   if (/visura|camerale|cciaa|camera\s+di\s+commercio/.test(sample)) {
     hints.push("VISURA");
   }
@@ -135,6 +151,8 @@ export function buildDocumentHints(fileName = "", text = "") {
       hints.push("NOMINA_RSPP");
     } else if (/\baspp\b/.test(sample)) {
       hints.push("NOMINA_ASPP");
+    } else if (/medico\s+competente/.test(sample)) {
+      hints.push("NOMINA_MEDICO_COMPETENTE");
     } else {
       hints.push("NOMINA_GENERICA_SICUREZZA");
     }
