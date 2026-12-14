@@ -4,7 +4,8 @@ import { CHECKLIST_ITEMS, FORMATION_SCADENZA } from "@/lib/constants";
 // ── UTILITY ───────────────────────────────────────────────────────────────────
 export function calcStatus(checks) {
   const req = CHECKLIST_ITEMS.filter(i=>i.required);
-  const done = req.filter(i=>checks[i.id]==="si").length;
+  // Una voce obbligatoria che il CSE dichiara non applicabile conta come soddisfatta
+  const done = req.filter(i=>["si","n.a.","na"].includes(checks[i.id])).length;
   if (done===req.length) return "idoneo";
   if (done===0) return "da verificare";
   if (done>=req.length*0.7) return "parziale";

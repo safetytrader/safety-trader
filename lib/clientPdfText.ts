@@ -9,7 +9,10 @@ function isPdfFile(file: File) {
 export type PdfPageText = { page: number; text: string };
 
 /** Estrae testo per pagina da PDF nel browser. */
-export async function extractPdfPagesFromFile(file: File): Promise<PdfPageText[]> {
+export async function extractPdfPagesFromFile(
+  file: File,
+  maxPagesLimit: number = MAX_PDF_PAGES_CLIENT
+): Promise<PdfPageText[]> {
   if (!isPdfFile(file)) return [];
 
   const pdfjs = await import("pdfjs-dist");
@@ -22,7 +25,7 @@ export async function extractPdfPagesFromFile(file: File): Promise<PdfPageText[]
 
   const data = new Uint8Array(await file.arrayBuffer());
   const doc = await pdfjs.getDocument({ data }).promise;
-  const maxPages = Math.min(doc.numPages, MAX_PDF_PAGES_CLIENT);
+  const maxPages = Math.min(doc.numPages, maxPagesLimit);
   const pages: PdfPageText[] = [];
 
   for (let pageNum = 1; pageNum <= maxPages; pageNum += 1) {

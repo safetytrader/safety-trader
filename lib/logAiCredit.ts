@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type LogAiCreditParams = {
   userId: string | null;
@@ -18,10 +18,23 @@ type LogAiCreditParams = {
   metadata?: Record<string, unknown>;
 };
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+/**
+ * Client creato alla prima chiamata, non al caricamento del modulo:
+ * se la chiave di servizio manca, fallisce solo il log (gestito dal chiamante)
+ * invece di bloccare l'intera pubblicazione su Vercel ("supabaseKey is required").
+ */
+let supabaseAdminClient: SupabaseClient | null = null;
+function getSupabaseAdmin() {
+  if (!supabaseAdminClient) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error("SUPABASE_SERVICE_ROLE_KEY non configurata.");
+    supabaseAdminClient = createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return supabaseAdminClient;
+}
 
 export async function logAiCredit({
   userId,
@@ -40,7 +53,7 @@ export async function logAiCredit({
   errorMessage = null,
   metadata = {},
 }: LogAiCreditParams) {
-  const { error } = await supabaseAdmin.from("ai_credit_logs").insert({
+  const { error } = await getSupabaseAdmin().from("ai_credit_logs").insert({
     user_id: userId,
     cantiere_id: cantiereId,
     impresa_id: impresaId,

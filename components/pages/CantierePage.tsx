@@ -9,6 +9,7 @@ import { CHECKLIST_ITEMS, STATUS_COLORS, BADGE } from "@/lib/constants";
 import { calcStatus } from "@/lib/utils";
 import { createImpresa, updateImpresaDb, deleteImpresaDb } from "@/lib/db";
 import { mkImpresa } from "@/lib/utils";
+import { PscPanel } from "@/components/cantiere/PscPanel";
 
 const EMPTY_IMPRESA_FORM = { nome: "", attivita: "" };
 
@@ -278,6 +279,8 @@ export function CantierePage({
               + Nuova impresa
             </button>
           </section>
+
+          <PscPanel cantiereId={c.id} />
 
           <section className="cantiere-stats">
             {statusKeys.map(s => {

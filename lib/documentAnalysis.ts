@@ -34,6 +34,14 @@ export const POS_CHECKLIST_MIN_CONFIDENCE = 0.65;
 export const POS_LOW_CONFIDENCE_WARNING =
   "Documento riconosciuto come POS con bassa confidenza: aggiornamenti non applicati automaticamente.";
 
+export const POS_VERIFY_HINT =
+  "POS riconosciuto: la checklist non viene compilata in automatico. Avvia la «Verifica approfondita POS» dalla scheda Checklist.";
+
+/**
+ * Il caricamento di un POS registra solo l'allegato.
+ * Le voci della checklist si valutano con la verifica approfondita (lettura completa + revisione del CSE):
+ * prima venivano segnate "si" senza leggere il contenuto.
+ */
 function applyPosChecklistMapping(updates, confidence = 0) {
   const warnings = [];
   if (confidence < POS_CHECKLIST_MIN_CONFIDENCE) {
@@ -41,15 +49,11 @@ function applyPosChecklistMapping(updates, confidence = 0) {
     return warnings;
   }
 
-  for (const item of CHECKLIST_ITEMS) {
-    if (POS_CHECKLIST_EXCLUDED_IDS.includes(item.id)) continue;
-    updates.checklist[item.id] = "si";
-  }
-
   if (resolveAllegatoKey("pos")) {
     updates.allegati.pos = true;
   }
 
+  warnings.push(POS_VERIFY_HINT);
   return warnings;
 }
 

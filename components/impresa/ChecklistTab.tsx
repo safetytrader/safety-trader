@@ -4,6 +4,7 @@
 import { CHECKLIST_ITEMS } from "@/lib/constants";
 import { upsertChecklistImpresa } from "@/lib/db";
 import { calcStatus } from "@/lib/utils";
+import { PosVerificaPanel } from "@/components/impresa/PosVerificaPanel";
 
 const LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "l"];
 
@@ -68,6 +69,13 @@ export function ChecklistTab({ imp, activeCantiere, activeImpresa, updateImpresa
               </p>
             </div>
           </header>
+
+          <PosVerificaPanel
+            imp={imp}
+            impresaId={activeImpresa}
+            cantiereId={activeCantiere}
+            updateImpresa={updateImpresa}
+          />
 
           {CHECKLIST_ITEMS.length === 0 ? (
             <section className="checklist-empty-card checklist-panel-card">
