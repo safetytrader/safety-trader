@@ -469,7 +469,18 @@ function normalizeExtractedData(raw = {}) {
     codice_fiscale: codiceFiscaleImpresa ?? codiceFiscaleLavoratore ?? null,
     lavoratore: raw.lavoratore ?? null,
     lavoratori: Array.isArray(raw.lavoratori)
-      ? raw.lavoratori.map(n => String(n || "").trim()).filter(Boolean).slice(0, 30)
+      ? raw.lavoratori
+          .map(n => {
+            // L'AI può restituire stringhe o oggetti { nome, cognome, lavoratore }
+            if (n && typeof n === "object") {
+              return String(
+                n.lavoratore || n.nominativo || [n.cognome, n.nome].filter(Boolean).join(" ") || ""
+              ).trim();
+            }
+            return typeof n === "string" ? n.trim() : "";
+          })
+          .filter(n => n && !/object/i.test(n))
+          .slice(0, 30)
       : null,
     codice_fiscale_lavoratore: codiceFiscaleLavoratore,
     mansione: raw.mansione ?? null,
