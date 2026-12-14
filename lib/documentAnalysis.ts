@@ -49,10 +49,6 @@ function applyPosChecklistMapping(updates, confidence = 0) {
     return warnings;
   }
 
-  if (resolveAllegatoKey("pos")) {
-    updates.allegati.pos = true;
-  }
-
   warnings.push(POS_VERIFY_HINT);
   return warnings;
 }
@@ -1660,7 +1656,9 @@ function resolveAllegatoKey(key) {
   const byAlias = ALLEGATI_CONFIG.find(a => {
     const allegatoKey = a?.key != null ? safeLower(a.key) : "";
     const sinonimi = a?.sinonimi != null ? safeLower(a.sinonimi) : "";
-    return allegatoKey === lower || (sinonimi !== "" && sinonimi.includes(lower));
+    // Confronto per sinonimo intero: "pos" non deve corrispondere a "dispositivi"
+    const terms = sinonimi.split(",").map(t => t.trim()).filter(Boolean);
+    return allegatoKey === lower || terms.includes(lower);
   });
   return byAlias?.key || null;
 }

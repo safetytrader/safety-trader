@@ -127,7 +127,10 @@ export default function App() {
       }
     })();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    // Il callback NON deve attendere chiamate Supabase: dentro questo callback supabase-js tiene
+    // il lock della sessione e una getUser() attesa qui blocca tutto ("Caricamento…" infinito
+    // al ricaricamento della pagina da utente loggato). Si rimanda il lavoro al ciclo successivo.
+    const handleAuthChange = async session => {
       try {
         if (!session?.user) {
           setAuthUser(null);
@@ -148,6 +151,14 @@ export default function App() {
       } finally {
         setAuthChecked(true);
       }
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // La sessione iniziale è già gestita dal caricamento qui sopra
+      if (event === "INITIAL_SESSION") return;
+      setTimeout(() => {
+        void handleAuthChange(session);
+      }, 0);
     });
 
     return () => subscription.unsubscribe();
