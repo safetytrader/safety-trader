@@ -17,6 +17,7 @@ import {
   planAnalyzeRequest,
 } from "@/lib/prepareAnalyzeRequest";
 import { canUseAiAnalysis, getAiUploadBlockMessage } from "@/lib/aiAccess";
+import { uploadDocumentForImpresa, updateDocumentStatoAnalisi } from "@/lib/db";
 
 const EXTRACTED_FIELD_LABELS = {
   impresa: "Impresa",
@@ -201,6 +202,25 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
       const isPos =
         String(data.document_type || "").toUpperCase() === "POS";
 
+      // Archivia il documento nell'impresa: prima veniva analizzato e poi scartato,
+      // quindi la scheda Documenti restava vuota e la verifica POS non trovava il file.
+      let archiveWarning = null;
+      try {
+        const doc = await uploadDocumentForImpresa(activeImpresa, file);
+        try {
+          await updateDocumentStatoAnalisi(doc.id, "analizzato");
+          doc.statoAnalisi = "analizzato";
+        } catch {
+          /* stato non essenziale */
+        }
+        updateImpresa(activeCantiere, activeImpresa, {
+          uploadedFiles: [...(imp.uploadedFiles || []), doc],
+        });
+      } catch (archiveErr) {
+        console.error("Archiviazione documento non riuscita:", archiveErr?.message || archiveErr);
+        archiveWarning = "Analisi completata, ma il file non è stato archiviato nei documenti dell'impresa.";
+      }
+
       if (!silentResult) {
         setResultModal({
           error: false,
@@ -213,7 +233,7 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
           skipped_lines: formatSkippedSummary(data.skipped_changes, {
             isNomina: data.is_nomina,
           }),
-          warnings: data.warnings || [],
+          warnings: [...(data.warnings || []), ...(archiveWarning ? [archiveWarning] : [])],
           analysis_ui: data.analysis_ui || null,
           is_nomina: Boolean(data.is_nomina),
           is_pos: isPos,

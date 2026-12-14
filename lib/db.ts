@@ -341,7 +341,13 @@ export async function uploadDocumentForImpresa(impresaId, file) {
     throw new Error("impresa_id mancante");
   }
 
-  const storagePath = `${impresaId}/${Date.now()}-${file.name}`;
+  // Nome file "pulito" per la chiave dello storage (spazi, accenti e parentesi danno "Invalid key")
+  const safeName = String(file.name || "documento")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "_")
+    .slice(-120);
+  const storagePath = `${impresaId}/${Date.now()}-${safeName}`;
 
   const { error: storageError } = await supabase.storage
     .from("documents")
