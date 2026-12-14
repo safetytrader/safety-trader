@@ -7,6 +7,7 @@ import { upsertChecklistImpresa } from "@/lib/db";
 import { CHECKLIST_ITEMS } from "@/lib/constants";
 import { fileNameLooksLikePos } from "@/lib/likelyPosDocument";
 import {
+  POS_ENGINES,
   POS_EXCLUDED_IDS,
   POS_GROUPS,
   computeEsito,
@@ -39,6 +40,7 @@ type Verifica = {
   osservazioni: string[];
   avvisi: string[];
   createdAt: string | null;
+  model?: string | null;
 };
 
 const MAX_POS_PAGES = 400;
@@ -105,6 +107,7 @@ function rowToVerifica(row: Record<string, unknown>): Verifica {
     osservazioni: Array.isArray(team.osservazioni_generali) ? team.osservazioni_generali.map(String) : [],
     avvisi: Array.isArray(row.warnings) ? (row.warnings as unknown[]).map(String) : [],
     createdAt: (row.created_at as string) || null,
+    model: (row.model as string) || null,
   };
 }
 
@@ -129,6 +132,7 @@ export function PosVerificaPanel({
   );
 
   const [ruolo, setRuolo] = useState<Ruolo>("cse");
+  const [motore, setMotore] = useState<string>(POS_ENGINES[0].id);
   const [docId, setDocId] = useState<string>("");
   const [localFile, setLocalFile] = useState<File | null>(null);
   const [verifica, setVerifica] = useState<Verifica | null>(null);
@@ -204,8 +208,8 @@ export function PosVerificaPanel({
       }
       log(`POS letto: ${pos.pages.length} pagine con testo.`);
 
-      const base = { impresaId, ruolo, posFileName: pos.name, posPages: pos.pages, documentId: pos.documentId };
-      const key = `${pos.documentId || pos.name}|${ruolo}|${pos.pages.length}`;
+      const base = { impresaId, ruolo, motore, posFileName: pos.name, posPages: pos.pages, documentId: pos.documentId };
+      const key = `${pos.documentId || pos.name}|${ruolo}|${motore}|${pos.pages.length}`;
       if (!partialRef.current || partialRef.current.key !== key) {
         partialRef.current = { key, gruppi: {}, costo: 0 };
       }
@@ -283,6 +287,7 @@ export function PosVerificaPanel({
         osservazioni: (asl.osservazioniGenerali as string[]) || [],
         avvisi: [...new Set(avvisi)],
         createdAt: new Date().toISOString(),
+        model: motore,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verifica non riuscita.");
@@ -375,6 +380,16 @@ export function PosVerificaPanel({
             <option value="affidataria">Impresa affidataria — congruenza (art. 97)</option>
           </select>
         </label>
+        <label className="pv-field">
+          <span>Motore AI</span>
+          <select value={motore} onChange={e => setMotore(e.target.value)} disabled={running}>
+            {POS_ENGINES.map(m => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="pv-field pv-field-wide">
           <span>POS da verificare</span>
           {localFile ? (
@@ -424,7 +439,7 @@ export function PosVerificaPanel({
         </p>
       ) : null}
       <p className="pv-note">
-        Costo indicativo: 0,10–0,50 € di credito AI per un POS di 50–100 pagine. Durata: 2–5 minuti.
+        Costo indicativo: {POS_ENGINES.find(m => m.id === motore)?.costo}; cresce con la lunghezza del POS. Durata: 2–5 minuti.
       </p>
 
       {progress.length ? (
@@ -443,6 +458,7 @@ export function PosVerificaPanel({
               <span className="pv-esito-meta">
                 {verifica.posFileName}
                 {verifica.createdAt ? ` · ${new Date(verifica.createdAt).toLocaleString("it-IT")}` : ""}
+                {verifica.model ? ` · ${POS_ENGINES.find(m => m.id === verifica.model)?.label.split(" — ")[0] || verifica.model}` : ""}
               </span>
             </div>
             <div className="pv-counts">

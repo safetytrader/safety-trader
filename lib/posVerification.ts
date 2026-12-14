@@ -280,6 +280,16 @@ export function resolveModel() {
   return process.env.OPENAI_MODEL || "gpt-4.1-mini";
 }
 
+/** Motori selezionabili per la verifica del POS (le altre analisi usano sempre GPT). */
+export const POS_ENGINES = [
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — approfondita", costo: "circa 0,80 € per POS di 70 pagine" },
+  { id: "gpt-4.1-mini", label: "GPT-4.1 mini — rapida ed economica", costo: "circa 0,16 € per POS di 70 pagine" },
+] as const;
+export type PosEngine = (typeof POS_ENGINES)[number]["id"];
+export function isPosEngine(v: unknown): v is PosEngine {
+  return POS_ENGINES.some(e => e.id === v);
+}
+
 /** Testo per il modello: "cacheable" è il prefisso identico tra le chiamate (contesto + POS). */
 export type PromptParts = { cacheable?: string; text: string };
 
@@ -401,10 +411,11 @@ export async function callModelJson(
   systemText: string,
   prompt: PromptParts | string,
   maxOutputTokens: number,
-  usage: UsageEntry[]
+  usage: UsageEntry[],
+  modelOverride?: string
 ): Promise<Record<string, unknown>> {
   const parts: PromptParts = typeof prompt === "string" ? { text: prompt } : prompt;
-  const model = resolveModel();
+  const model = modelOverride || resolveModel();
   if (/^claude/i.test(model)) {
     return callClaudeJson(model, systemText, parts, maxOutputTokens, usage);
   }

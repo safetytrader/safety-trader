@@ -6,6 +6,8 @@ import { calculateAiCostEur } from "@/lib/aiPricing";
 import { CHECKLIST_ITEMS } from "@/lib/constants";
 import {
   MAX_POS_CHARS,
+  isPosEngine,
+  resolveModel,
   POS_EXCLUDED_IDS,
   POS_GROUPS,
   SYSTEM_ASL,
@@ -105,6 +107,14 @@ export async function POST(request: Request) {
 
   const impresaId = String(body.impresaId || "").trim();
   const ruolo: Ruolo = body.ruolo === "affidataria" ? "affidataria" : "cse";
+  // Motore scelto dall'utente per la verifica POS (solo quelli ammessi)
+  const motore = isPosEngine(body.motore) ? body.motore : resolveModel();
+  if (/^claude/.test(motore) && !process.env.ANTHROPIC_API_KEY) {
+    return jsonError("Motore Claude non configurato: manca la chiave Anthropic.", 500);
+  }
+  if (/^gpt/.test(motore) && !process.env.OPENAI_API_KEY) {
+    return jsonError("Motore GPT non configurato: manca la chiave OpenAI.", 500);
+  }
   const posFileName = String(body.posFileName || "POS.pdf").slice(0, 200);
   const posPages: PdfPage[] = cleanPages(body.posPages);
   if (!impresaId) return jsonError("Impresa non valida.", 400);
@@ -171,7 +181,8 @@ export async function POST(request: Request) {
           pscParziale: pscSel.parziale,
         }),
         5000,
-        usage
+        usage,
+        motore
       );
 
       const raw = Array.isArray(json.voci) ? json.voci : [];
@@ -203,7 +214,8 @@ export async function POST(request: Request) {
           candidateText: candidatePagesText(voci, posPages),
         }),
         5000,
-        usage
+        usage,
+        motore
       );
       applyCorrections(voci, json.voci, "nota_validatore");
       for (const v of voci) if (!v.nota_validatore) v.nota_validatore = "Confermo.";
@@ -223,7 +235,8 @@ export async function POST(request: Request) {
           citedText: citedPagesText(voci, posPages, 60_000),
         }),
         5000,
-        usage
+        usage,
+        motore
       );
       // Il Tecnico ASL può cambiare un esito solo portando un'evidenza ritrovata nel testo del POS:
       // altrimenti la sua osservazione resta come nota e l'esito non cambia (niente rilievi senza evidenza).
