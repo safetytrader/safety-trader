@@ -114,6 +114,22 @@ export function findExistingWorkerForHealthCertificate(
     };
   }
 
+  // Nome identico a una sola maestranza: vince su somiglianze parziali (es. nomi uniti)
+  const exact = strong.filter(c => c.reason === "nome esatto");
+  if (strong.length > 1 && exact.length === 1) {
+    strong.splice(0, strong.length, exact[0]);
+  }
+  if (strong.length === 1 && exact.length === 1) {
+    debug.selectedWorker = existingWorkers[strong[0].index]?.nome || strong[0].existingName;
+    return {
+      index: strong[0].index,
+      ambiguous: false,
+      allowCreate: false,
+      bestScore: strong[0].score,
+      debug,
+    };
+  }
+
   if (strong.length > 1) {
     const top = strong[0].score;
     const second = strong[1].score;

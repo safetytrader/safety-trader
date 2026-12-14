@@ -1341,6 +1341,10 @@ function findMaestranzaIndex(maestranze, worker) {
     return { index: candidates[0].index, ambiguous: false };
   }
   if (candidates.length > 1) {
+    // Corrispondenza esatta unica: vince anche se altri nomi somigliano
+    if (candidates[0].score >= 0.999 && candidates[1].score < 0.999) {
+      return { index: candidates[0].index, ambiguous: false };
+    }
     return { index: -1, ambiguous: true };
   }
   return { index: -1, ambiguous: false };
