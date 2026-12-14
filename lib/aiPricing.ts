@@ -3,12 +3,20 @@ import type { AiUsageEntry } from "@/lib/aiUsageContext";
 export type AiPricingTier = {
   inputPer1M: number;
   outputPer1M: number;
+  /** Lettura dalla cache del prompt (se il fornitore la applica). */
+  cacheReadPer1M?: number;
+  /** Scrittura in cache (Anthropic: 1,25× l'input). */
+  cacheWritePer1M?: number;
   minEstimateEur?: number;
 };
 
 /** Prezzi EUR per 1M token (configurabili). */
 export const AI_PRICING: Record<string, AiPricingTier> = {
-  "gpt-4.1-mini": { inputPer1M: 0.4, outputPer1M: 1.6, minEstimateEur: 0.002 },
+  "gpt-4.1-mini": { inputPer1M: 0.4, outputPer1M: 1.6, cacheReadPer1M: 0.1, minEstimateEur: 0.002 },
+  "gpt-4.1": { inputPer1M: 2, outputPer1M: 8, cacheReadPer1M: 0.5, minEstimateEur: 0.005 },
+  // Anthropic (USD/1M dal listino, trattati come EUR come gli altri)
+  "claude-sonnet-5-5": { inputPer1M: 2, outputPer1M: 10, cacheReadPer1M: 0.1, cacheWritePer1M: 2.5, minEstimateEur: 0.005 },
+  "claude-opus-5-5": { inputPer1M: 4, outputPer1M: 20, cacheReadPer1M: 0.2, cacheWritePer1M: 5, minEstimateEur: 0.01 },
   "gpt-4o-mini": { inputPer1M: 0.15, outputPer1M: 0.6, minEstimateEur: 0.001 },
   "gpt-5-mini": { inputPer1M: 0.25, outputPer1M: 1.0, minEstimateEur: 0.002 },
 };
@@ -50,17 +58,26 @@ export function calculateAiCostEur({
   model,
   inputTokens,
   outputTokens,
+  cacheReadTokens = 0,
+  cacheWriteTokens = 0,
 }: {
   model: string;
   inputTokens: number;
   outputTokens: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
 }): { costEur: number; estimated: boolean; pricingKnown: boolean } {
   const { tier, known } = resolveAiPricing(model);
   const input = Math.max(0, Number(inputTokens) || 0);
   const output = Math.max(0, Number(outputTokens) || 0);
+  const cacheRead = Math.max(0, Number(cacheReadTokens) || 0);
+  const cacheWrite = Math.max(0, Number(cacheWriteTokens) || 0);
 
   let cost =
-    (input / 1_000_000) * tier.inputPer1M + (output / 1_000_000) * tier.outputPer1M;
+    (input / 1_000_000) * tier.inputPer1M +
+    (output / 1_000_000) * tier.outputPer1M +
+    (cacheRead / 1_000_000) * (tier.cacheReadPer1M ?? tier.inputPer1M) +
+    (cacheWrite / 1_000_000) * (tier.cacheWritePer1M ?? tier.inputPer1M);
   let estimated = false;
 
   if (cost <= 0) {
@@ -113,6 +130,8 @@ export function aggregateAiUsageEntries(entries: AiUsageEntry[]) {
       model: entry.model,
       inputTokens: entry.input_tokens,
       outputTokens: entry.output_tokens,
+      cacheReadTokens: entry.cache_read_tokens ?? 0,
+      cacheWriteTokens: entry.cache_write_tokens ?? 0,
     });
     cost_eur += priced.costEur;
     if (priced.estimated) estimated = true;

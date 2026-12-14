@@ -1,8 +1,11 @@
 export type AiUsageEntry = {
   model: string;
+  /** Token in ingresso a prezzo pieno (esclusi quelli letti o scritti in cache). */
   input_tokens: number;
   output_tokens: number;
   total_tokens: number;
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
 };
 
 let activeEntries: AiUsageEntry[] | null = null;

@@ -47,6 +47,8 @@ export type UsageEntry = {
   model: string;
   input_tokens: number;
   output_tokens: number;
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
   total_tokens: number;
 };
 
@@ -271,8 +273,101 @@ export function selectPscText(pscPages: PdfPage[], contesto: ContestoVerifica) {
 }
 
 // ── Chiamata al modello ───────────────────────────────────────────────────────
-function resolveModel() {
-  return process.env.POS_VERIFY_MODEL || process.env.OPENAI_MODEL || "gpt-4.1-mini";
+/** Modello della verifica POS: Claude Sonnet 5.5 se c'è la chiave Anthropic, altrimenti OpenAI. */
+export function resolveModel() {
+  if (process.env.POS_VERIFY_MODEL) return process.env.POS_VERIFY_MODEL;
+  if (process.env.ANTHROPIC_API_KEY) return "claude-sonnet-5-5";
+  return process.env.OPENAI_MODEL || "gpt-4.1-mini";
+}
+
+/** Testo per il modello: "cacheable" è il prefisso identico tra le chiamate (contesto + POS). */
+export type PromptParts = { cacheable?: string; text: string };
+
+async function fetchWithTimeout(url: string, init: RequestInit, ms: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") {
+      throw new Error("Analisi AI troppo lunga: riprova o riduci il documento.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callClaudeJson(
+  model: string,
+  systemText: string,
+  prompt: PromptParts,
+  maxOutputTokens: number,
+  usage: UsageEntry[]
+): Promise<Record<string, unknown>> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new Error("Chiave Anthropic non configurata.");
+
+  const content: Record<string, unknown>[] = [];
+  if (prompt.cacheable) {
+    // Il prefisso (istruzioni di sistema + contesto + POS) è uguale per tutti i gruppi di voci:
+    // la prima chiamata lo scrive in cache, le successive lo leggono a un ventesimo del prezzo.
+    content.push({ type: "text", text: prompt.cacheable, cache_control: { type: "ephemeral" } });
+  }
+  content.push({ type: "text", text: prompt.text });
+
+  const response = await fetchWithTimeout(
+    "https://api.anthropic.com/v1/messages",
+    {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: Math.max(maxOutputTokens, 8000),
+        system: [{ type: "text", text: systemText }],
+        messages: [{ role: "user", content }],
+      }),
+    },
+    240_000
+  );
+
+  const data = (await response.json()) as Record<string, unknown>;
+  if (!response.ok) {
+    const errObj = data.error as { message?: string; type?: string } | undefined;
+    const msg = errObj?.message || "Errore Anthropic";
+    if (response.status === 429 || errObj?.type === "rate_limit_error") {
+      throw new Error("Limite di richieste Anthropic raggiunto: riprova tra un minuto.");
+    }
+    if (response.status === 529 || errObj?.type === "overloaded_error") {
+      throw new Error("Servizio Anthropic momentaneamente sovraccarico: riprova tra poco.");
+    }
+    throw new Error(msg);
+  }
+
+  const u = (data.usage || {}) as Record<string, number>;
+  const input = Number(u.input_tokens || 0);
+  const output = Number(u.output_tokens || 0);
+  const cacheRead = Number(u.cache_read_input_tokens || 0);
+  const cacheWrite = Number(u.cache_creation_input_tokens || 0);
+  usage.push({
+    model,
+    input_tokens: input,
+    output_tokens: output,
+    cache_read_tokens: cacheRead,
+    cache_write_tokens: cacheWrite,
+    total_tokens: input + output + cacheRead + cacheWrite,
+  });
+
+  const blocks = Array.isArray(data.content) ? (data.content as Record<string, unknown>[]) : [];
+  const text = blocks.filter(b => b.type === "text").map(b => String(b.text || "")).join("");
+  if (data.stop_reason === "max_tokens") {
+    throw new Error("Risposta AI troncata: troppe voci in un solo passaggio.");
+  }
+  return parseJsonLoose(text);
 }
 
 function extractOutputText(data: Record<string, unknown>): string {
@@ -304,13 +399,19 @@ export function parseJsonLoose(text: string): Record<string, unknown> {
 
 export async function callModelJson(
   systemText: string,
-  userText: string,
+  prompt: PromptParts | string,
   maxOutputTokens: number,
   usage: UsageEntry[]
 ): Promise<Record<string, unknown>> {
+  const parts: PromptParts = typeof prompt === "string" ? { text: prompt } : prompt;
+  const model = resolveModel();
+  if (/^claude/i.test(model)) {
+    return callClaudeJson(model, systemText, parts, maxOutputTokens, usage);
+  }
+  // OpenAI: il prefisso uguale viene messo in cache in automatico, basta che venga per primo
+  const userText = parts.cacheable ? `${parts.cacheable}\n\n${parts.text}` : parts.text;
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("Chiave OpenAI non configurata.");
-  const model = resolveModel();
   const isReasoning = /^(gpt-5|o\d)/i.test(model);
 
   const body: Record<string, unknown> = {
@@ -350,11 +451,14 @@ export async function callModelJson(
     throw new Error(errObj?.message || "Errore OpenAI");
   }
 
-  const u = (data.usage || {}) as Record<string, number>;
+  const u = (data.usage || {}) as Record<string, unknown>;
+  const details = (u.input_tokens_details || {}) as Record<string, number>;
+  const cached = Number(details.cached_tokens || 0);
   usage.push({
     model,
-    input_tokens: Number(u.input_tokens || 0),
+    input_tokens: Math.max(0, Number(u.input_tokens || 0) - cached),
     output_tokens: Number(u.output_tokens || 0),
+    cache_read_tokens: cached,
     total_tokens: Number(u.total_tokens || 0),
   });
 
@@ -543,17 +647,20 @@ export function buildTecnicoPrompt(params: {
   const tronco = posTroncatoDaPagina
     ? `\nATTENZIONE: il testo del POS è stato troncato a partire da pagina ${posTroncatoDaPagina}; segnalalo nella motivazione delle voci per cui conta.`
     : "";
-  return `${contestoText(contesto)}
-
-VOCI DA VALUTARE:
-${vociText(ids)}
+  return {
+    cacheable: `${contestoText(contesto)}
 
 TESTO DEL POS:${tronco}
 ===
 ${posText}
-===${psc}
+===`,
+    text: `${psc.trim()}
 
-Valuta ora tutte e sole le voci ${ids.join(", ")}.`;
+VOCI DA VALUTARE:
+${vociText(ids)}
+
+Valuta ora tutte e sole le voci ${ids.join(", ")}.`,
+  };
 }
 
 export const SYSTEM_VALIDATORE = `Sei il Validatore del team di verifica del POS. Ricontrolli gli esiti del Tecnico della sicurezza come un revisore che non si fida.
@@ -617,8 +724,9 @@ Correggi solo dove serve, motivando. Non citare articoli sanzionatori, sentenze 
 Le osservazioni generali NON sono voci di checklist: riguardano il documento nel suo insieme.
 
 Rispondi SOLO con JSON:
-{"voci":[{"id":"g1","esito":"...","gravita":"...|null","rilievo":"...|null","integrazione":"...|null","nota_asl":"..."}],"osservazioni_generali":["..."],"sintesi":"2-3 frasi sullo stato del POS"}
-Nell'array "voci" metti SOLO le voci che modifichi.`;
+{"voci":[{"id":"g1","esito":"...","gravita":"...|null","evidenze":[{"pagina":12,"estratto":"..."}],"rilievo":"...|null","integrazione":"...|null","nota_asl":"..."}],"osservazioni_generali":["..."],"sintesi":"2-3 frasi sullo stato del POS"}
+Nell'array "voci" metti SOLO le voci che modifichi.
+Per cambiare l'esito di una voce DEVI riportare in "evidenze" almeno un estratto copiato alla lettera dal POS, che riguardi QUELLA voce: senza evidenza la modifica non viene applicata.`;
 
 export function buildAslPrompt(params: {
   contesto: ContestoVerifica;

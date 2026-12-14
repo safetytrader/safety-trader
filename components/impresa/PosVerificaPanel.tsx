@@ -220,22 +220,25 @@ export function PosVerificaPanel({
         return true;
       });
       let primoErrore: unknown = null;
-      const workers = Array.from({ length: 3 }, async () => {
-        while (queue.length) {
-          const g = queue.shift()!;
-          try {
-            const data = await withRetry(() => callStep({ ...base, step: "tecnico", groupId: g.id }));
-            partial.gruppi[g.id] = {
-              voci: (data.voci as VoceVerifica[]) || [],
-              avvisi: (data.avvisi as string[]) || [],
-            };
-            partial.costo += Number(data.costoEur) || 0;
-            log(`   ✓ ${g.label}`);
-          } catch (err) {
-            primoErrore = primoErrore || err;
-            log(`   ✗ ${g.label}: ${err instanceof Error ? err.message : "errore"}`);
-          }
+      // Il primo gruppo parte da solo: scrive il POS nella cache del modello,
+      // così i gruppi successivi lo rileggono a costo ridotto.
+      const runGroup = async (g: (typeof POS_GROUPS)[number]) => {
+        try {
+          const data = await withRetry(() => callStep({ ...base, step: "tecnico", groupId: g.id }));
+          partial.gruppi[g.id] = {
+            voci: (data.voci as VoceVerifica[]) || [],
+            avvisi: (data.avvisi as string[]) || [],
+          };
+          partial.costo += Number(data.costoEur) || 0;
+          log(`   ✓ ${g.label}`);
+        } catch (err) {
+          primoErrore = primoErrore || err;
+          log(`   ✗ ${g.label}: ${err instanceof Error ? err.message : "errore"}`);
         }
+      };
+      if (queue.length) await runGroup(queue.shift()!);
+      const workers = Array.from({ length: 3 }, async () => {
+        while (queue.length) await runGroup(queue.shift()!);
       });
       await Promise.all(workers);
       if (primoErrore) throw primoErrore;

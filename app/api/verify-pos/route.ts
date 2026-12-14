@@ -47,6 +47,8 @@ function costOf(usage: UsageEntry[]) {
       model: u.model,
       inputTokens: u.input_tokens,
       outputTokens: u.output_tokens,
+      cacheReadTokens: u.cache_read_tokens ?? 0,
+      cacheWriteTokens: u.cache_write_tokens ?? 0,
     });
     return sum + costEur;
   }, 0);
@@ -68,7 +70,9 @@ function sanitizeVoci(raw: unknown): VoceVerifica[] {
 }
 
 export async function POST(request: Request) {
-  if (!process.env.OPENAI_API_KEY) return jsonError("Chiave OpenAI non configurata.", 500);
+  if (!process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
+    return jsonError("Nessuna chiave AI configurata.", 500);
+  }
 
   const accessToken = getBearerToken(request);
   if (!accessToken) return jsonError("Utente non autenticato.", 401);
@@ -221,8 +225,28 @@ export async function POST(request: Request) {
         5000,
         usage
       );
+      // Il Tecnico ASL può cambiare un esito solo portando un'evidenza ritrovata nel testo del POS:
+      // altrimenti la sua osservazione resta come nota e l'esito non cambia (niente rilievi senza evidenza).
+      const prima = new Map(voci.map(v => [v.id, JSON.parse(JSON.stringify(v)) as VoceVerifica]));
+      const conEvidenza = new Set(
+        (Array.isArray(json.voci) ? json.voci : [])
+          .filter(r => Array.isArray((r as Record<string, unknown>)?.evidenze) && ((r as Record<string, unknown>).evidenze as unknown[]).length > 0)
+          .map(r => String((r as Record<string, unknown>).id))
+      );
       applyCorrections(voci, json.voci, "nota_asl");
       verifyEvidence(voci, posPages);
+      for (let i = 0; i < voci.length; i += 1) {
+        const v = voci[i];
+        const old = prima.get(v.id);
+        if (!old || old.esito === v.esito) continue;
+        const provata = conEvidenza.has(v.id) && v.evidenze.some(e => e.riscontrata);
+        if (!provata) {
+          voci[i] = {
+            ...old,
+            nota_asl: `Proposta del Tecnico ASL non applicata perché priva di evidenza nel testo (proponeva: ${v.esito.replace("_", " ")}). ${v.nota_asl || ""}`.trim(),
+          };
+        }
+      }
 
       const esitoProposto = computeEsito(voci);
       const osservazioni = Array.isArray(json.osservazioni_generali)
