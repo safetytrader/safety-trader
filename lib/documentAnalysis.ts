@@ -468,6 +468,9 @@ function normalizeExtractedData(raw = {}) {
     codice_fiscale_impresa: codiceFiscaleImpresa,
     codice_fiscale: codiceFiscaleImpresa ?? codiceFiscaleLavoratore ?? null,
     lavoratore: raw.lavoratore ?? null,
+    lavoratori: Array.isArray(raw.lavoratori)
+      ? raw.lavoratori.map(n => String(n || "").trim()).filter(Boolean).slice(0, 30)
+      : null,
     codice_fiscale_lavoratore: codiceFiscaleLavoratore,
     mansione: raw.mansione ?? null,
     qualifica: raw.qualifica ?? null,
@@ -1309,7 +1312,7 @@ function hasTypeHardEvidence(documentType, payload = {}, fileName = "") {
         text
       );
     case "FORMAZIONE_BASE_SPECIFICA":
-      return /formazione lavoratori/.test(text) && /generale|specifica|rischio/.test(text);
+      return /lavorator|(^|[^a-z])fgfs([^a-z]|$)/.test(text) && /generale|specifica|rischio|fgfs/.test(text);
     case "CONSEGNA_DPI":
       return /consegna .*dpi|dispositivi di protezione individuale|verbale consegna dpi/.test(
         text
@@ -1526,10 +1529,20 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
     }
     case "IDONEITA": {
       const idoneitaIso = resolveIdoneitaScadenza(extracted, mappingWarnings);
-      const w = workerFromExtracted(extracted, idoneitaIso ? { idoneita: idoneitaIso } : {}, {
-        withQualifica: true,
-      });
-      if (w) updates.maestranze.push(w);
+      const fields = idoneitaIso ? { idoneita: idoneitaIso } : {};
+      const nomi = Array.isArray(extracted.lavoratori) ? extracted.lavoratori : [];
+      if (nomi.length > 1) {
+        // Un certificato per più lavoratori: stessa scadenza per ciascuno
+        for (const nome of nomi) {
+          const w = workerFromExtracted({ ...extracted, lavoratore: nome, codice_fiscale_lavoratore: null }, fields, {
+            withQualifica: true,
+          });
+          if (w) updates.maestranze.push(w);
+        }
+      } else {
+        const w = workerFromExtracted(extracted, fields, { withQualifica: true });
+        if (w) updates.maestranze.push(w);
+      }
       updates.allegati["Idoneità sanitaria personale"] = true;
       break;
     }

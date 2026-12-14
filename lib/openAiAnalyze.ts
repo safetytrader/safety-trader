@@ -68,7 +68,7 @@ Estrai solo campi pertinenti al tipo:
 - POS: solo classificazione POS + impresa se presente (non estrarre sezioni dettagliate)
 - VISURA: impresa, codice_fiscale_impresa, data_emissione, data_scadenza se reale
 - UNILAV: lavoratore, codice_fiscale_lavoratore, mansione o qualifica lavorativa, tipo_comunicazione (assunzione/proroga/trasformazione/cessazione), tipo_contratto, data_inizio_rapporto, data_fine_contratto, data_proroga, data_scadenza (per proroga: data_proroga e/o data_scadenza)
-- IDONEITA: lavoratore, mansione, data_emissione, data_scadenza
+- IDONEITA: lavoratore, mansione, data_emissione, data_scadenza. Se il documento riguarda più lavoratori, metti ogni nome (cognome e nome) in lavoratori e lascia lavoratore con il primo; non unire mai più nomi in un solo campo.
 - PREPOSTO (priorità su formazione lavoratori): lavoratore, codice_fiscale_lavoratore, corso, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore
 - ANTINCENDIO (priorità su formazione lavoratori): lavoratore, codice_fiscale_lavoratore, corso, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore, livello (1/2/3 secondo D.M. 02/09/2021; per attestati precedenti rischio basso/medio/elevato)
 - GRU (priorità su formazione lavoratori): lavoratore, codice_fiscale_lavoratore, corso, attrezzatura, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore
@@ -111,6 +111,7 @@ Schema:
     "impresa": null,
     "codice_fiscale_impresa": null,
     "lavoratore": null,
+    "lavoratori": null,
     "codice_fiscale_lavoratore": null,
     "mansione": null,
     "qualifica": null,
