@@ -501,18 +501,95 @@ function addYearsIsoDate(isoYmd, years) {
   return `${yy}-${mm}-${dd}`;
 }
 
-/** Scadenza formazione specifica (YYYY-MM-DD): data_scadenza esplicita, altrimenti fine/erogazione + 5 anni. */
+const COURSE_LABELS = {
+  formazioneSpec: "Formazione specifica",
+  preposto: "Preposto",
+  antincendio: "Antincendio",
+  ps: "Primo soccorso",
+  ponteggiatori: "Ponteggi",
+  mdt: "Macchine movimento terra",
+  ple: "PLE",
+  gruista: "Gru",
+  confinati: "Spazi confinati",
+  rls: "RLS",
+};
+
+function formatIsoDateIt(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || "");
+}
+
+/**
+ * Riconcilia la scadenza scritta sull'attestato con quella di legge (data corso + anni regola).
+ * Vale la data più vicina: un attestato non può allungare il termine fissato dalla norma.
+ * Ogni scostamento viene segnalato nei warning dell'analisi.
+ */
+export function reconcileCourseExpiry({
+  explicit = null,
+  base = null,
+  years = null,
+  courseKey = "",
+  lavoratore = "",
+  mappingWarnings = [],
+}) {
+  const label =
+    (COURSE_LABELS[courseKey] || courseKey || "Corso") +
+    (lavoratore ? ` (${String(lavoratore).trim()})` : "");
+  const hasRule = typeof years === "number" && years > 0;
+
+  let declared = explicit || null;
+  if (declared && base && declared <= base) {
+    mappingWarnings.push(
+      `${label}: la data indicata come scadenza (${formatIsoDateIt(declared)}) non è successiva alla data del corso; ignorata.`
+    );
+    declared = null;
+  }
+
+  const legal = base && hasRule ? addYearsIsoDate(base, years) : null;
+
+  if (declared && legal) {
+    if (declared > legal) {
+      mappingWarnings.push(
+        `${label}: l'attestato indica scadenza ${formatIsoDateIt(declared)}, ma per legge l'aggiornamento va fatto entro il ${formatIsoDateIt(legal)} (${years} anni dal corso). Usata la data di legge.`
+      );
+      return legal;
+    }
+    if (declared < legal) {
+      mappingWarnings.push(
+        `${label}: l'attestato indica scadenza ${formatIsoDateIt(declared)}, prima del termine di legge (${formatIsoDateIt(legal)}). Usata la data dell'attestato.`
+      );
+    }
+    return declared;
+  }
+
+  if (declared) {
+    if (hasRule) {
+      mappingWarnings.push(
+        `${label}: data del corso non rilevata; usata la scadenza riportata sull'attestato (${formatIsoDateIt(declared)}) senza verifica rispetto al termine di legge.`
+      );
+    }
+    return declared;
+  }
+
+  return legal;
+}
+
+/** Scadenza formazione specifica (YYYY-MM-DD): la più vicina tra attestato e fine/erogazione + anni di legge. */
 export function resolveFormazioneSpecScadenza(extracted = {}, mappingWarnings = []) {
   const explicit = normalizeIsoDateOnly(extracted.data_scadenza);
-  if (explicit) return explicit;
+  const base =
+    normalizeIsoDateOnly(extracted.data_fine) ||
+    normalizeIsoDateOnly(extracted.data_erogazione || extracted.data_emissione);
 
-  const fromFine = normalizeIsoDateOnly(extracted.data_fine);
-  if (fromFine) return addYearsIsoDate(fromFine, 5);
-
-  const fromErogazione = normalizeIsoDateOnly(
-    extracted.data_erogazione || extracted.data_emissione
-  );
-  if (fromErogazione) return addYearsIsoDate(fromErogazione, 5);
+  const resolved = reconcileCourseExpiry({
+    explicit,
+    base,
+    years: FORMATION_SCADENZA.formazioneSpec,
+    courseKey: "formazioneSpec",
+    lavoratore: extracted.lavoratore,
+    mappingWarnings,
+  });
+  if (resolved) return resolved;
 
   mappingWarnings.push(
     "Formazione: impossibile calcolare scadenza specifica (manca data_scadenza, data_fine e data_erogazione)."
@@ -802,25 +879,27 @@ function formationYearsForKey(courseKey) {
   return FORMATION_SCADENZA[key];
 }
 
-/** Scadenza attestato abilitazione (YYYY-MM-DD): data_scadenza, altrimenti fine/erogazione + anni regola. */
-export function resolveWorkerCourseFieldValue(extracted = {}, courseKey) {
+/** Scadenza attestato (YYYY-MM-DD): la più vicina tra quella dell'attestato e fine/erogazione + anni di legge. */
+export function resolveWorkerCourseFieldValue(extracted = {}, courseKey, mappingWarnings = []) {
   const explicit = normalizeDate(extracted.data_scadenza);
-  if (explicit) return explicit;
-
   const yearsRule = formationYearsForKey(courseKey);
   const base = normalizeDate(
     extracted.data_fine || extracted.data_erogazione || extracted.data_emissione
   );
-  if (!base) return null;
 
-  if (typeof yearsRule === "number") {
-    return addYearsIsoDate(base, yearsRule);
-  }
-  if (typeof yearsRule === "function") {
-    return addYearsIsoDate(base, yearsRule("A"));
+  if (typeof yearsRule !== "number") {
+    // Nessuna periodicità configurata (es. RLS): comportamento invariato.
+    return explicit || base || null;
   }
 
-  return base;
+  return reconcileCourseExpiry({
+    explicit,
+    base,
+    years: yearsRule,
+    courseKey,
+    lavoratore: extracted.lavoratore,
+    mappingWarnings,
+  });
 }
 
 const GENERIC_FORMATION_ONLY_RE =
@@ -1018,20 +1097,12 @@ function resolveNominaSubtype(text) {
   return "NOMINA_GENERICA_SICUREZZA";
 }
 
-export function resolveAntincendioExpiryIso(extracted = {}) {
-  const explicit = normalizeDate(extracted.data_scadenza);
-  if (explicit) return explicit;
-  const fine = normalizeDate(extracted.data_fine);
-  if (fine) return addYearsIsoDate(fine, 5);
-  const erogazione = normalizeDate(
-    extracted.data_erogazione || extracted.data_emissione
-  );
-  if (erogazione) return addYearsIsoDate(erogazione, 5);
-  return null;
+export function resolveAntincendioExpiryIso(extracted = {}, mappingWarnings = []) {
+  return resolveWorkerCourseFieldValue(extracted, "antincendio", mappingWarnings);
 }
 
-export function resolveGruExpiryIso(extracted = {}) {
-  return resolveAntincendioExpiryIso(extracted);
+export function resolveGruExpiryIso(extracted = {}, mappingWarnings = []) {
+  return resolveWorkerCourseFieldValue(extracted, "gruista", mappingWarnings);
 }
 
 export function resolveDocumentTypeWithPriority(payload = {}, fileName = "") {
@@ -1360,7 +1431,7 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
       break;
     }
     case "RLS": {
-      const rls = resolveWorkerCourseFieldValue(extracted, "rls");
+      const rls = resolveWorkerCourseFieldValue(extracted, "rls", mappingWarnings);
       const w = workerFromExtracted(extracted, rls ? { rls } : { rls: true });
       if (w) updates.maestranze.push(w);
       mappingWarnings.push(
@@ -1376,49 +1447,49 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
       break;
     }
     case "PREPOSTO": {
-      const preposto = resolveWorkerCourseFieldValue(extracted, "preposto");
+      const preposto = resolveWorkerCourseFieldValue(extracted, "preposto", mappingWarnings);
       const w = workerFromExtracted(extracted, preposto ? { preposto } : {});
       if (w) updates.maestranze.push(w);
       break;
     }
     case "ANTINCENDIO": {
-      const antincendio = resolveAntincendioExpiryIso(extracted);
+      const antincendio = resolveAntincendioExpiryIso(extracted, mappingWarnings);
       const w = workerFromExtracted(extracted, antincendio ? { antincendio } : {});
       if (w) updates.maestranze.push(w);
       break;
     }
     case "PRIMO_SOCCORSO": {
-      const ps = resolveWorkerCourseFieldValue(extracted, "ps");
+      const ps = resolveWorkerCourseFieldValue(extracted, "ps", mappingWarnings);
       const w = workerFromExtracted(extracted, ps ? { ps } : {});
       if (w) updates.maestranze.push(w);
       break;
     }
     case "PONTEGGI": {
-      const ponteggiatori = resolveWorkerCourseFieldValue(extracted, "ponteggiatori");
+      const ponteggiatori = resolveWorkerCourseFieldValue(extracted, "ponteggiatori", mappingWarnings);
       const w = workerFromExtracted(extracted, ponteggiatori ? { ponteggiatori } : {});
       if (w) updates.maestranze.push(w);
       break;
     }
     case "MMT": {
-      const mdt = resolveWorkerCourseFieldValue(extracted, "mdt");
+      const mdt = resolveWorkerCourseFieldValue(extracted, "mdt", mappingWarnings);
       const w = workerFromExtracted(extracted, mdt ? { mdt } : {});
       if (w) updates.maestranze.push(w);
       break;
     }
     case "PLE": {
-      const ple = resolveWorkerCourseFieldValue(extracted, "ple");
+      const ple = resolveWorkerCourseFieldValue(extracted, "ple", mappingWarnings);
       const w = workerFromExtracted(extracted, ple ? { ple } : {});
       if (w) updates.maestranze.push(w);
       break;
     }
     case "GRU": {
-      const gruista = resolveGruExpiryIso(extracted);
+      const gruista = resolveGruExpiryIso(extracted, mappingWarnings);
       const w = workerFromExtracted(extracted, gruista ? { gruista } : {});
       if (w) updates.maestranze.push(w);
       break;
     }
     case "SPAZI_CONFINATI": {
-      const confinati = resolveWorkerCourseFieldValue(extracted, "confinati");
+      const confinati = resolveWorkerCourseFieldValue(extracted, "confinati", mappingWarnings);
       const w = workerFromExtracted(extracted, confinati ? { confinati } : {});
       if (w) updates.maestranze.push(w);
       break;

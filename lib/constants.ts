@@ -47,37 +47,36 @@ export const BATCH_SIZE = 8;
 export const STATUS_COLORS = { idoneo:"bg-emerald-500", parziale:"bg-amber-400", "non idoneo":"bg-red-500", "da verificare":"bg-slate-400" };
 export const BADGE = { idoneo:"bg-emerald-100 text-emerald-700 border border-emerald-300", parziale:"bg-amber-100 text-amber-700 border border-amber-300", "non idoneo":"bg-red-100 text-red-700 border border-red-300", "da verificare":"bg-slate-100 text-slate-500 border border-slate-300" };
 
-// ── REGOLE FORMAZIONE STATO-REGIONI (21/12/2011) ──────────────────────────────────
+// ── SCADENZE FORMAZIONE ────────────────────────────────────────────────────────────
+// Fonti: Accordo Stato-Regioni 17/04/2025 (Rep. atti 59/CSR, GU n. 119 del 24/05/2025),
+// art. 37 c. 7-ter D.Lgs. 81/08 (preposti), D.M. 02/09/2021 (antincendio),
+// D.M. 388/2003 art. 3 c. 5 (primo soccorso), Allegato XXI D.Lgs. 81/08 (ponteggi).
+// Anni da aggiungere alla data di fine corso o dell'ultimo aggiornamento.
 export const FORMATION_SCADENZA = {
-  formazioneBase: null, // Non scade mai
-  formazioneSpec: 5, // 5 anni
-  aggiornamento: 5, // 5 anni
-  preposto: 5, // 5 anni
-  ponteggiatori: 5, // Ponteggi: scadenza da data erogazione
-  ponteggi: 5,
-  antincendio: (gruppo: string) => {
-    if (gruppo === "A") return 3; // Basso rischio
-    if (gruppo === "B") return 5; // Medio rischio
-    if (gruppo === "C") return 5; // Alto rischio
-    return 5;
-  },
-  ps: (gruppo: string) => {
-    if (gruppo === "A") return 3; // Gruppo A
-    return 5; // Gruppo B/C
-  },
-  confinati: 5,
-  mdt: 5,
+  formazioneBase: null, // Formazione generale lavoratori: credito permanente, non scade
+  formazioneSpec: 5, // Aggiornamento lavoratori: 6 ore ogni 5 anni
+  aggiornamento: 5,
+  preposto: 2, // Aggiornamento 6 ore ogni 2 anni, in presenza (art. 37 c. 7-ter; ASR 2025)
+  ponteggiatori: 4, // All. XXI: aggiornamento min. 4 ore ogni 4 anni
+  ponteggi: 4,
+  antincendio: 5, // D.M. 02/09/2021: aggiornamento ogni 5 anni (livelli 1-2-3)
+  ps: 3, // D.M. 388/2003: ripetizione triennale (almeno parte pratica), gruppi A-B-C
+  confinati: 5, // ASR 2025: aggiornamento ogni 5 anni
+  mdt: 5, // Attrezzature (ASR 2025, ex ASR 22/02/2012): aggiornamento 4 ore ogni 5 anni
   ple: 5,
   gruista: 5,
 };
 
-export const FORMATION_RULES = `ACCORDO STATO-REGIONI 21/12/2011:
-- Formazione BASE: NON HA SCADENZA
-- Formazione SPECIFICA: aggiornamento ogni 5 anni
-- Preposto: 8h, aggiornamento ogni 5 anni
-- Primo soccorso: Gruppo A ogni 3 anni, B/C ogni 5 anni
-- Antincendio: basso ogni 5 anni, medio ogni 3, alto ogni 2
-- Idoneità sanitaria: scadenza da medico competente`;
+export const FORMATION_RULES = `SCADENZE FORMAZIONE (Accordo Stato-Regioni 17/04/2025 e norme collegate):
+- Formazione GENERALE lavoratori: NON HA SCADENZA (credito permanente)
+- Formazione SPECIFICA lavoratori: aggiornamento 6 ore ogni 5 anni
+- Preposto: corso 12 ore, aggiornamento 6 ore ogni 2 anni in presenza (art. 37 c. 7-ter D.Lgs. 81/08)
+- Antincendio (D.M. 02/09/2021, livelli 1-2-3): aggiornamento ogni 5 anni
+- Primo soccorso (D.M. 388/2003, gruppi A-B-C): aggiornamento ogni 3 anni
+- Ponteggi (All. XXI D.Lgs. 81/08): aggiornamento 4 ore ogni 4 anni
+- Attrezzature (PLE, gru, macchine movimento terra): aggiornamento 4 ore ogni 5 anni
+- Spazi confinati: aggiornamento ogni 5 anni
+- Idoneità sanitaria: scadenza indicata dal medico competente`;
 
 export const ALLEGATI_PROMPT = ALLEGATI_CONFIG.map(a=>`"${a.key}" (anche: ${a.sinonimi})`).join("\n");
 export const DOC_RULES = `RICONOSCIMENTO DOCUMENTI:

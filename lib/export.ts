@@ -359,8 +359,8 @@ export function buildSchediMaestanze(cantiere, imp, user) {
 
   <div class="legend">
     <strong>Legenda scadenze:</strong><br/>
-    • Formazione base non scade (Accordo Stato-Regioni 21/12/2011)<br/>
-    • Formazione specifica: aggiornamento ogni 5 anni<br/>
+    • Formazione generale non scade (Accordo Stato-Regioni 17/04/2025)<br/>
+    • Formazione specifica: aggiornamento ogni 5 anni — Preposto: ogni 2 anni — Primo soccorso: ogni 3 anni — Ponteggi: ogni 4 anni — Antincendio: ogni 5 anni<br/>
     • <span class="expired">Scaduto</span> — <span class="warning">Entro 60 giorni</span> — <span class="valid">Valido</span>
   </div>
 </body>

@@ -7,8 +7,7 @@ import { signIn, AuthAccessError } from "@/lib/auth";
 
 type MessageType = "success" | "error" | null;
 
-const LOGIN_ERROR_MESSAGE =
-  "Account non autorizzato o credenziali non valide.";
+const LOGIN_ERROR_MESSAGE = "Accesso non riuscito. Riprova.";
 
 export default function LoginPage() {
   const router = useRouter();

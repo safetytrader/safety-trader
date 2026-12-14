@@ -539,7 +539,7 @@ export function MaestranzeTab({
                 Dato assente
               </span>
               <span className="maestranze-legend-note">
-                * F. base non scade (Acc. Stato-Regioni 21/12/2011)
+                * F. generale non scade · Preposto: agg. ogni 2 anni (Acc. Stato-Regioni 17/04/2025)
               </span>
             </div>
 

@@ -7,32 +7,13 @@ import { signOut, ensureApprovedSession } from "@/lib/auth";
 import { formatHeaderPlanSub } from "@/lib/userProfile";
 import { supabase } from "@/lib/supabaseClient";
 import { getCantieriApp, replaceMaestranzeImpresa } from "@/lib/db";
-import { loadFromStorage, saveToStorage, STORAGE_KEYS } from "@/lib/storage";
+import { removeFromStorage, STORAGE_KEYS } from "@/lib/storage";
 import {
-  CHECKLIST_ITEMS,
-  ALLEGATI_CONFIG,
-  ALLEGATI,
-  BATCH_SIZE,
-  STATUS_COLORS,
-  BADGE,
-  FORMATION_SCADENZA,
-  FORMATION_RULES,
-  ALLEGATI_PROMPT,
-  DOC_RULES,
+
 } from "@/lib/constants";
 import {
-  calcStatus,
-  normalizeName,
-  nameSimilarity,
-  mergeWorker,
-  deduplicateWorkers,
-  calcScadenza,
-  parseDate,
   isExpired,
   isExpiringSoon,
-  mergeChecks,
-  mergeAllegati,
-  mkImpresa,
 } from "@/lib/utils";
 import { BackButton } from "@/components/ui/BackButton";
 import { Modal } from "@/components/ui/Modal";
@@ -120,7 +101,7 @@ export default function App() {
         setCantieri([]);
       } else {
         console.error("Errore caricamento cantieri:", message);
-        setCantieri(loadFromStorage(STORAGE_KEYS.cantieri, []));
+        setCantieri([]);
       }
     }
   }, []);
@@ -204,8 +185,10 @@ export default function App() {
   }, []);
   
   useEffect(() => {
-    saveToStorage(STORAGE_KEYS.cantieri, cantieri);
-  }, [cantieri]);
+    // I dati dei cantieri (comprese le idoneità sanitarie) non vengono più copiati nel browser:
+    // rimuove l'eventuale copia lasciata dalle versioni precedenti.
+    removeFromStorage(STORAGE_KEYS.cantieri);
+  }, []);
   const [activeCantiere, setActiveCantiere] = useState(null);
   const [activeImpresa, setActiveImpresa] = useState(null);
   const [activeTab, setActiveTab] = useState("upload");
@@ -240,120 +223,6 @@ export default function App() {
         {v}
       </span>
     );
-  };
-
-  const f2b = f => new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(r.result.split(",")[1]);
-    r.onerror = rej;
-    r.readAsDataURL(f);
-  });
-
-  const xJSON = str => {
-    let s = str.replace(/```json\s*/gi, "").replace(/```\s*/g, "").trim();
-    const st = s.indexOf("{");
-    if (st === -1) throw new Error("Nessun JSON");
-    let d = 0, en = -1;
-    for (let i = st; i < s.length; i++) {
-      if (s[i] === "{") d++;
-      else if (s[i] === "}") {
-        d--;
-        if (d === 0) {
-          en = i;
-          break;
-        }
-      }
-    }
-    if (en === -1) {
-      s = s.slice(st).replace(/,\s*$/, "");
-      const op = (s.match(/\[/g) || []).length - (s.match(/\]/g) || []).length;
-      const ob = (s.match(/\{/g) || []).length - (s.match(/\}/g) || []).length;
-      for (let i = 0; i < op; i++) s += "]";
-      for (let i = 0; i < ob; i++) s += "}";
-    } else {
-      s = s.slice(st, en + 1);
-    }
-    return JSON.parse(s);
-  };
-
-  const batchPrompt = (files, existing, bi, bt) => `CSE esperto D.Lgs. 81/2008. Batch ${bi + 1}/${bt}.\n${FORMATION_RULES}\n${DOC_RULES}\n1. MAESTRANZE (Title Case; già presenti: ${existing || "nessuno"}): nome,qualifica,idoneita,formazioneBase,formazioneSpec,aggiornamento,preposto,ponteggiatori,antincendio,ps,confinati,mdt,ple,gruista,unilav\n2. CHECK-LIST (si/no/na): a1-a7,b1,c1,d1-d2,e1,f1-f2,g1-g2,h1,i1,l1-l4\n3. ALLEGATI presenti (chiavi esatte): ${ALLEGATI.slice(0, 8).join(", ")}\nSOLO JSON: {"maestranze":[],"checks":{},"allegati":[],"scadenzaAllegati":{},"note":""}`;
-
-  const callBatch = async (files, existing, bi, bt) => {
-    const blocks = [];
-    for (const f of files) {
-      const b64 = await f2b(f._file || f);
-      if (f.type === "application/pdf")
-        blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } });
-      else if (f.type?.startsWith("image/"))
-        blocks.push({ type: "image", source: { type: "base64", media_type: f.type, data: b64 } });
-    }
-    blocks.push({ type: "text", text: batchPrompt(files, existing, bi, bt) });
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-20250514",
-        max_tokens: 4000,
-        messages: [{ role: "user", content: blocks }]
-      })
-    });
-    const data = await res.json();
-    if (data.error) throw new Error(data.error.message);
-    return xJSON(data.content?.map(b => b.text || "").join("") || "");
-  };
-
-  const extractAll = async (cid, iid, newFiles, uploadedFilesOverride) => {
-    const imp = getImpresa(cid, iid);
-    updateImpresa(cid, iid, { extracting: true, extractLog: ["🚀 Avvio..."] });
-    const af = newFiles.map(f => ({ ...f, name: f.name, size: f.size, type: f.type, _file: f._file || f }));
-    const batches = [];
-    for (let i = 0; i < af.length; i += BATCH_SIZE) batches.push(af.slice(i, i + BATCH_SIZE));
-    let am = [...(imp?.maestranze || [])], ac = { ...(imp?.checks || {}) }, aa = { ...(imp?.allegati || {}) }, as = { ...(imp?.allegatiScadenze || {}) };
-    let tN = 0, tM = 0, notes = [];
-    const log = [`📦 ${af.length} file → ${batches.length} batch`];
-    updateImpresa(cid, iid, { extractLog: [...log], extracting: true });
-
-    for (let b = 0; b < batches.length; b++) {
-      const batch = batches[b];
-      log.push(`📂 Batch ${b + 1}/${batches.length}: ${batch.map(f => f.name).join(", ")}`);
-      updateImpresa(cid, iid, { extractLog: [...log], extracting: true });
-      try {
-        const p = await callBatch(batch, am.map(m => m.nome).join(", "), b, batches.length);
-        
-        // Deduplicazione intelligente
-        const before = am.length;
-        am = deduplicateWorkers(am, p.maestranze || []);
-        const added = am.length - before;
-        const merged = (p.maestranze || []).length - added;
-        tN += added;
-        tM += merged;
-
-        // Auto-calcolo scadenze
-        am = am.map(m => ({
-          ...m,
-          aggiornamento: m.aggiornamento && m.aggiornamento !== "—" ? calcScadenza(m.aggiornamento, "aggiornamento") : m.aggiornamento,
-          formazioneSpec: m.formazioneSpec && m.formazioneSpec !== "—" ? calcScadenza(m.formazioneSpec, "formazioneSpec") : m.formazioneSpec,
-          preposto: m.preposto && m.preposto !== "—" ? calcScadenza(m.preposto, "preposto") : m.preposto,
-        }));
-
-        ac = mergeChecks(ac, p.checks || {});
-        const bA = {};
-        for (const a of (p.allegati || [])) bA[a] = true;
-        aa = mergeAllegati(aa, bA);
-        if (p.scadenzaAllegati) as = { ...as, ...p.scadenzaAllegati };
-        if (p.note) notes.push(p.note);
-
-        log.push(`  ✅ +${added} lavoratori${merged > 0 ? `, ${merged} uniti` : ""} | ${(p.allegati || []).length} allegati`);
-      } catch (err) {
-        log.push(`  ❌ Errore: ${err.message}`);
-      }
-      updateImpresa(cid, iid, { extractLog: [...log], extracting: true });
-      if (b < batches.length - 1) await new Promise(r => setTimeout(r, 800));
-    }
-
-    log.push(`✅ Fine — 👷 ${tN} nuovi, ${tM} uniti | 📋 ${Object.values(ac).filter(v => v === "si").length}/${CHECKLIST_ITEMS.length} check | 📎 ${Object.keys(aa).filter(k => aa[k]).length}/${ALLEGATI.length} allegati`);
-    const uploadedFilesFinal = uploadedFilesOverride != null ? uploadedFilesOverride : [...(imp?.uploadedFiles || []), ...af];
-    updateImpresa(cid, iid, { extracting: false, extractLog: log, maestranze: am, checks: ac, allegati: aa, allegatiScadenze: as, note: notes.join(" | ") || imp?.note || "", uploadedFiles: uploadedFilesFinal });
   };
 
   if (!authChecked) {

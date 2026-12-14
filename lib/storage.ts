@@ -26,3 +26,13 @@ export function saveToStorage<T>(key: string, value: T): void {
     console.error("Errore nel salvataggio su localStorage", error);
   }
 }
+
+export function removeFromStorage(key: string): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    localStorage.removeItem(key);
+  } catch (error) {
+    console.error("Errore nella rimozione da localStorage", error);
+  }
+}

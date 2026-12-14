@@ -33,28 +33,39 @@ export default function AiCreditPage() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        setLoading(true);
-
-        const summaryData = await getAiCreditSummary();
-        const logsData = await getAiCreditLogs(100);
-
-        setSummary(summaryData as AiCreditSummary);
-        setLogs(logsData as AiCreditLog[]);
-      } catch (error) {
-        setErrorMessage(
-          error instanceof Error
-            ? error.message
-            : "Errore durante il caricamento dei consumi AI"
-        );
-      } finally {
-        setLoading(false);
-      }
+  async function loadData() {
+    try {
+      setLoading(true);
+      setErrorMessage(null);
+  
+      const summaryData = await getAiCreditSummary();
+      const logsData = await getAiCreditLogs(100);
+  
+      setSummary(summaryData as AiCreditSummary);
+      setLogs(logsData as AiCreditLog[]);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Errore durante il caricamento dei consumi AI"
+      );
+    } finally {
+      setLoading(false);
     }
-
+  }
+  
+  useEffect(() => {
     loadData();
+  
+    const handleFocus = () => {
+      loadData();
+    };
+  
+    window.addEventListener("focus", handleFocus);
+  
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+    };
   }, []);
 
   if (loading) {
@@ -85,12 +96,22 @@ export default function AiCreditPage() {
 
   return (
     <main className="space-y-6 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Consumi AI / log credito</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Monitoraggio delle chiamate AI, token consumati e costo stimato.
-        </p>
-      </div>
+    <div className="flex items-center justify-between gap-4">
+  <div>
+    <h1 className="text-2xl font-semibold">Consumi AI / log credito</h1>
+    <p className="mt-1 text-sm text-gray-500">
+      Monitoraggio delle chiamate AI, token consumati e costo stimato.
+    </p>
+  </div>
+
+  <button
+    type="button"
+    onClick={loadData}
+    className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-gray-50"
+  >
+    Aggiorna
+  </button>
+</div>  
 
       <section className="grid gap-4 md:grid-cols-5">
         <div className="rounded-xl border bg-white p-4 shadow-sm">
