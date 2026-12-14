@@ -6,6 +6,7 @@ import { calculateAiCostEur } from "@/lib/aiPricing";
 import { CHECKLIST_ITEMS } from "@/lib/constants";
 import {
   MAX_POS_CHARS,
+  POS_EXCLUDED_IDS,
   POS_GROUPS,
   SYSTEM_ASL,
   SYSTEM_TECNICO,
@@ -56,7 +57,7 @@ function sanitizeVoci(raw: unknown): VoceVerifica[] {
   const byId = new Map<string, VoceVerifica>();
   for (const r of list) {
     const id = String((r as Record<string, unknown>)?.id || "").trim();
-    if (!CHECKLIST_ITEMS.some(i => i.id === id)) continue;
+    if (!CHECKLIST_ITEMS.some(i => i.id === id) || POS_EXCLUDED_IDS.includes(id)) continue;
     const v = normalizeVoce(r, id);
     const rec = r as Record<string, unknown>;
     if (rec.nota_validatore) v.nota_validatore = String(rec.nota_validatore);

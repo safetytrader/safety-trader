@@ -171,8 +171,14 @@ export const POS_GROUPS: { id: string; label: string; ids: string[]; usaPsc: boo
   { id: "d", label: "Opere provvisionali, macchine e impianti (lett. d)", ids: ["d1", "d2"], usaPsc: false },
   { id: "efi", label: "Sostanze, rumore, vibrazioni e DPI (lett. e, f, i)", ids: ["e1", "f1", "f2", "i1"], usaPsc: false },
   { id: "gh", label: "Misure integrative, PiMUS e procedure richieste dal PSC (lett. g, h)", ids: ["g1", "g2", "h1"], usaPsc: true },
-  { id: "l", label: "Informazione e formazione (lett. l)", ids: ["l1", "l2", "l3", "l4"], usaPsc: false },
 ];
+
+/**
+ * Voci della checklist che NON si verificano sul POS: la formazione (lett. l) è documentata
+ * dagli attestati, che sono documenti a parte e si controllano nella scheda Maestranze.
+ */
+export const POS_EXCLUDED_IDS = ["l1", "l2", "l3", "l4"];
+export const POS_VERIFIED_IDS = POS_GROUPS.flatMap(g => g.ids);
 
 const ITEM_BY_ID = Object.fromEntries(CHECKLIST_ITEMS.map(i => [i.id, i]));
 const VALID_ESITI: Esito[] = ["idoneo", "non_idoneo", "assente", "non_applicabile"];
@@ -495,6 +501,7 @@ function vociText(ids: string[]) {
 
 export const SYSTEM_TECNICO = `Sei il Tecnico della sicurezza di un team che verifica il Piano Operativo di Sicurezza (POS) di un'impresa esecutrice in un cantiere temporaneo o mobile (D.Lgs. 81/2008, Allegato XV, punto 3.2.1).
 Valuti SOLO le voci di checklist indicate, senza aggiungerne o modificarle.
+Gli attestati di formazione sono documenti separati dal POS e non fanno parte di questa verifica.
 
 Per ogni voce scegli un esito:
 - "idoneo": il contenuto c'è ed è specifico per questo cantiere e per queste lavorazioni.
@@ -597,6 +604,7 @@ Rileggi gli esiti già corretti dal Validatore con l'occhio dell'organo di vigil
 - Il POS è un documento di questo cantiere o uno standard aziendale con il frontespizio cambiato? Cerca nomi di altri cantieri, indirizzi o committenti diversi, date incoerenti, mancanza di data, revisione o firma del datore di lavoro.
   Attenzione: il titolo dell'opera o dell'impianto (es. "Impianto di riciclo…") e l'indirizzo del cantiere (via, località) possono comparire in forme diverse nello stesso documento senza essere un'incoerenza. Segnala solo riferimenti a un cantiere, un committente o un'opera DIVERSI.
   Errori di impaginazione (es. "Errore. Il segnalibro non è definito") sono al più un'osservazione, non rendono il documento non idoneo.
+- Gli attestati di formazione dei lavoratori sono documenti separati dal POS e si controllano a parte: la loro assenza nel POS non è un rilievo né un'osservazione sul POS.
 - Non declassare una voce per problemi che riguardano altre voci: ogni rilievo va sulla voce a cui si riferisce, le questioni sull'intero documento vanno nelle osservazioni generali.
 - Le lavorazioni a rischio più alto (quota, scavi, demolizioni, spazi confinati, amianto, mezzi in movimento, interferenze) hanno procedure eseguibili o solo dichiarazioni di principio?
 - Entrando in cantiere con questo POS, cosa contesteresti? Se una voce "idoneo" non reggerebbe in ispezione, correggila.

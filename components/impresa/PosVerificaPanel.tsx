@@ -7,6 +7,7 @@ import { upsertChecklistImpresa } from "@/lib/db";
 import { CHECKLIST_ITEMS } from "@/lib/constants";
 import { fileNameLooksLikePos } from "@/lib/likelyPosDocument";
 import {
+  POS_EXCLUDED_IDS,
   POS_GROUPS,
   computeEsito,
   esitoLabel,
@@ -96,7 +97,9 @@ function rowToVerifica(row: Record<string, unknown>): Verifica {
     ruolo: row.ruolo === "affidataria" ? "affidataria" : "cse",
     stato: row.stato === "confermata" ? "confermata" : "bozza",
     posFileName: String(row.pos_file_name || ""),
-    voci: CHECKLIST_ITEMS.map(i => items[i.id]).filter(Boolean),
+    voci: CHECKLIST_ITEMS.filter(i => !POS_EXCLUDED_IDS.includes(i.id))
+      .map(i => items[i.id])
+      .filter(Boolean),
     esitoProposto: (row.esito as string) || (row.esito_proposto as string) || null,
     sintesi: String(row.sintesi || ""),
     osservazioni: Array.isArray(team.osservazioni_generali) ? team.osservazioni_generali.map(String) : [],
@@ -449,6 +452,10 @@ export function PosVerificaPanel({
           </div>
 
           {verifica.sintesi ? <p className="pv-sintesi">{verifica.sintesi}</p> : null}
+          <p className="pv-note">
+            Lettera l (informazione e formazione) esclusa dalla verifica del POS: si valuta sugli attestati
+            nella scheda Maestranze e la conferma non modifica quelle voci.
+          </p>
           {verifica.osservazioni.length ? (
             <div className="pv-box">
               <strong>Osservazioni generali sul documento</strong>
@@ -557,8 +564,8 @@ export function PosVerificaPanel({
 
           <div className="pv-footer">
             <span>
-              Confermando, gli esiti aggiornano la checklist dell&apos;impresa (idoneo = SÌ, non idoneo / assente =
-              NO, non applicabile = N.A.) con i riferimenti di pagina.
+              Confermando, gli esiti aggiornano le voci a–i della checklist (idoneo = SÌ, non idoneo / assente =
+              NO, non applicabile = N.A.) con i riferimenti di pagina. Le voci l restano invariate.
             </span>
             <button type="button" className="pv-btn" onClick={() => void conferma()} disabled={saving || running}>
               {saving ? "Salvataggio…" : verifica.stato === "confermata" ? "Salva modifiche" : "Conferma verifica"}
