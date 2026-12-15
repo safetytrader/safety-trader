@@ -2,6 +2,22 @@
 import { CHECKLIST_ITEMS, FORMATION_SCADENZA } from "@/lib/constants";
 
 // ── UTILITY ───────────────────────────────────────────────────────────────────
+/**
+ * Rapporto di lavoro della maestranza con l'impresa, ricavato da UNILAV o idoneità sanitaria.
+ * tone: "ok" verificato, "bad" risulta dipendente di un'altra impresa, "unknown" da verificare.
+ */
+export function rapportoLavoro(m) {
+  const app = String(m?.appartenenza || "");
+  const datore = String(m?.datore || "").trim();
+  if (app.startsWith("altra_impresa")) {
+    const fonte = app.endsWith("_unilav") ? "UNILAV" : "idoneità sanitaria";
+    return { tone: "bad", text: `Dipendente di ${datore || "altra impresa"} (da ${fonte})` };
+  }
+  if (app === "verificata_unilav") return { tone: "ok", text: "Rapporto verificato (UNILAV)" };
+  if (app === "verificata_idoneita") return { tone: "ok", text: "Rapporto verificato (idoneità)" };
+  return { tone: "unknown", text: "Rapporto di lavoro da verificare" };
+}
+
 export function calcStatus(checks) {
   const req = CHECKLIST_ITEMS.filter(i=>i.required);
   // Una voce obbligatoria che il CSE dichiara non applicabile conta come soddisfatta

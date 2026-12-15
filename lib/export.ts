@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { CHECKLIST_ITEMS, ALLEGATI_CONFIG } from "@/lib/constants";
-import { calcScadenza, isExpired, isExpiringSoon, calcStatus } from "@/lib/utils";
+import { calcScadenza, isExpired, isExpiringSoon, calcStatus, rapportoLavoro } from "@/lib/utils";
 import { VERBALE_CSS, rilieviTableHtml, vociVerifica } from "@/lib/verbalePos";
 import { computeEsito, esitoLabel } from "@/lib/posVerification";
 
@@ -431,8 +431,11 @@ export function buildReportPdfDocument(cantiere, imp, user, verificaPos = null) 
 
   const maeRows = maestranze
     .map(m => {
+      const rl = rapportoLavoro(m);
       const cells = [
-        escHtml(m.nome || "—"),
+        `${escHtml(m.nome || "—")}<br/><span style="font-size:9px;color:${
+          rl.tone === "bad" ? "#b91c1c" : rl.tone === "ok" ? "#047857" : "#64748b"
+        }">${escHtml(rl.text)}</span>`,
         escHtml(m.qualifica || "—"),
         isBoolChecked(m.dpi) ? "Sì" : "No",
         escHtml(formatMaestranzaCell(m.idoneita)),

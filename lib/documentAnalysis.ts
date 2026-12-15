@@ -899,6 +899,8 @@ function pickIdoneitaIncomingFields(worker = {}) {
   if (worker.codiceFiscale) out.codiceFiscale = worker.codiceFiscale;
   if (worker.idoneita) out.idoneita = worker.idoneita;
   if (worker.qualifica) out.qualifica = worker.qualifica;
+  if (worker.datore) out.datore = worker.datore;
+  if (worker.appartenenza) out.appartenenza = worker.appartenenza;
   return out;
 }
 
@@ -1476,6 +1478,34 @@ function workerFromExtracted(extracted, fields = {}, options = {}) {
 /**
  * Mapping deterministico da tipo documento + extracted_data → updates
  */
+/** Documenti dell'impresa: se intestati a un'altra impresa non spuntano niente. */
+const COMPANY_DOC_TYPES = new Set([
+  "DURC",
+  "VISURA",
+  "DVR",
+  "DICHIARAZIONE_ART14",
+  "DOMA",
+  "DICHIARAZIONE_ITP",
+  "PATENTE_CREDITI",
+  "POLIZZA_RCT",
+  "PRESA_VISIONE_PSC",
+  "CORSO_DATORE_LAVORO",
+  "RSPP",
+  "RLS",
+]);
+
+/**
+ * Datore di lavoro risultante dal documento rispetto all'impresa selezionata.
+ * altra: nome dell'altra impresa se diversa; stessa: true se coincide; null se non si sa.
+ */
+export function resolveEmployerMatch(extracted = {}, impresaNome = "") {
+  const emp = String(extracted?.impresa || extracted?.ditta || "").trim();
+  const sel = String(impresaNome || "").trim();
+  if (!emp || !sel) return { emp, altra: null, stessa: false };
+  const stessa = impresaNamesReasonablyMatch(sel, emp);
+  return { emp, altra: stessa ? null : emp, stessa };
+}
+
 export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
   const type = safeLower(documentType || "ALTRO").toUpperCase();
   const updates = {
@@ -1491,10 +1521,16 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
   const scadenzaApp = scadenzaIso ? toAppDateFromIso(scadenzaIso) : null;
   const confidence = typeof meta.confidence === "number" ? meta.confidence : 0;
 
+  const employer = resolveEmployerMatch(extracted, meta.impresaNome);
+
   if (type.startsWith("NOMINA_")) {
     mappingWarnings.push(...NOMINA_ANALYSIS_WARNINGS);
     const nominaAllegato = NOMINA_ALLEGATI[type];
-    if (nominaAllegato) {
+    if (nominaAllegato && employer.altra) {
+      mappingWarnings.push(
+        `Nomina intestata a ${employer.altra}, non all'impresa selezionata: allegato "${nominaAllegato}" non spuntato.`
+      );
+    } else if (nominaAllegato) {
       updates.allegati[nominaAllegato] = true;
       if (type === "NOMINA_RSPP" || type === "NOMINA_RLS") {
         mappingWarnings.push(`Allegato "${nominaAllegato}": nomina presente, verificare anche l'attestato di formazione.`);
@@ -1544,7 +1580,20 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
     }
     case "IDONEITA": {
       const idoneitaIso = resolveIdoneitaScadenza(extracted, mappingWarnings);
-      const fields = idoneitaIso ? { idoneita: idoneitaIso } : {};
+      // L'idoneità vale solo per il datore di lavoro per cui è stata rilasciata
+      let fields;
+      if (employer.altra) {
+        fields = { datore: employer.altra, appartenenza: "altra_impresa_idoneita" };
+        mappingWarnings.push(
+          `Idoneità rilasciata per ${employer.altra}: il lavoratore non risulta dipendente dell'impresa selezionata. Idoneità NON applicata.`
+        );
+      } else {
+        fields = idoneitaIso ? { idoneita: idoneitaIso } : {};
+        if (employer.stessa) {
+          fields.datore = employer.emp;
+          fields.appartenenza = "verificata_idoneita";
+        }
+      }
       const nomi = Array.isArray(extracted.lavoratori) ? extracted.lavoratori : [];
       if (nomi.length > 1) {
         // Un certificato per più lavoratori: stessa scadenza per ciascuno
@@ -1558,14 +1607,27 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
         const w = workerFromExtracted(extracted, fields, { withQualifica: true });
         if (w) updates.maestranze.push(w);
       }
-      updates.allegati["Idoneità sanitaria personale"] = true;
+      if (!employer.altra) updates.allegati["Idoneità sanitaria personale"] = true;
       break;
     }
     case "UNILAV": {
       const w = workerFromExtracted(extracted, {}, { withQualifica: true });
       if (!w) break;
-      const unilav = resolveUnilavFromExtracted(extracted, mappingWarnings);
-      if (unilav) w.unilav = unilav;
+      if (employer.altra) {
+        // Il rapporto di lavoro è con un'altra impresa
+        w.datore = employer.altra;
+        w.appartenenza = "altra_impresa_unilav";
+        mappingWarnings.push(
+          `UNILAV di ${employer.altra}: il lavoratore non risulta dipendente dell'impresa selezionata.`
+        );
+      } else {
+        const unilav = resolveUnilavFromExtracted(extracted, mappingWarnings);
+        if (unilav) w.unilav = unilav;
+        if (employer.stessa) {
+          w.datore = employer.emp;
+          w.appartenenza = "verificata_unilav";
+        }
+      }
       updates.maestranze.push(w);
       break;
     }
@@ -1699,6 +1761,18 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
       break;
   }
 
+  if (employer.altra && COMPANY_DOC_TYPES.has(type)) {
+    const spuntati = Object.keys(updates.allegati);
+    updates.allegati = {};
+    updates.allegatiScadenze = {};
+    updates.checklist = {};
+    mappingWarnings.push(
+      `Documento intestato a ${employer.altra}, non all'impresa selezionata${
+        spuntati.length ? `: allegato "${spuntati.join('", "')}" non spuntato` : ""
+      }.`
+    );
+  }
+
   return { updates, mappingWarnings };
 }
 
@@ -1731,7 +1805,13 @@ export function buildFastFinalUpdates(aiPayload, meta = {}) {
       );
     }
     mappingWarnings.push(...NOMINA_ANALYSIS_WARNINGS);
-    const nominaAllegato = NOMINA_ALLEGATI[String(documentType || "").toUpperCase()];
+    const nominaEmployer = resolveEmployerMatch(aiPayload.extracted_data || {}, meta.impresaNome);
+    const nominaAllegato = nominaEmployer.altra
+      ? null
+      : NOMINA_ALLEGATI[String(documentType || "").toUpperCase()];
+    if (nominaEmployer.altra) {
+      mappingWarnings.push(`Nomina intestata a ${nominaEmployer.altra}, non all'impresa selezionata: allegato non spuntato.`);
+    }
     return {
       updates: {
         checklist: {},
@@ -1790,7 +1870,7 @@ export function buildFastFinalUpdates(aiPayload, meta = {}) {
   const { updates, mappingWarnings: mapWarnings } = mapExtractedToUpdates(
     documentType,
     aiPayload.extracted_data || {},
-    { confidence: aiPayload.confidence ?? 0 }
+    { confidence: aiPayload.confidence ?? 0, impresaNome: meta.impresaNome || "" }
   );
   mappingWarnings.push(...mapWarnings);
 
@@ -2018,6 +2098,13 @@ function applyMaestranzaField({
       };
       return;
     }
+  }
+
+  if (field === "datore" || field === "appartenenza") {
+    if (isFieldEmpty(value) || existing[field] === value) return;
+    merged[field] = value;
+    workerApplied[field] = { previous: existing[field], value, reason: "rapporto di lavoro" };
+    return;
   }
 
   if (MAESTRANZA_BOOLEAN_FIELDS.has(field)) {
@@ -2289,6 +2376,14 @@ export function applyAiUpdates(current = {}, updates = {}, options = {}) {
           value: nomeNorm,
           reason: "normalizzazione nominativo",
         };
+      }
+      // L'UNILAV prevale sull'idoneità per stabilire il datore di lavoro
+      if (
+        String(incomingWorker.appartenenza || "").endsWith("_idoneita") &&
+        String(existing.appartenenza || "").endsWith("_unilav")
+      ) {
+        delete incomingWorker.appartenenza;
+        delete incomingWorker.datore;
       }
       for (const [field, value] of Object.entries(incomingWorker)) {
         applyMaestranzaField({

@@ -67,13 +67,14 @@ Estrai solo campi pertinenti al tipo:
 - DURC: impresa, codice_fiscale_impresa, data_emissione, data_scadenza, ente
 - POS: solo classificazione POS + impresa se presente (non estrarre sezioni dettagliate)
 - VISURA: impresa, codice_fiscale_impresa, data_emissione, data_scadenza se reale
-- UNILAV: lavoratore, codice_fiscale_lavoratore, mansione o qualifica lavorativa, tipo_comunicazione (assunzione/proroga/trasformazione/cessazione), tipo_contratto, data_inizio_rapporto, data_fine_contratto, data_proroga, data_scadenza (per proroga: data_proroga e/o data_scadenza)
-- IDONEITA: lavoratore, mansione, data_emissione, data_scadenza. Se il documento riguarda più lavoratori, metti ogni nome come stringa semplice "COGNOME NOME" nell'array lavoratori (es. ["ROSSI MARIO","BIANCHI LUCA"], mai oggetti) e lascia lavoratore con il primo; non unire mai più nomi in un solo campo.
+- UNILAV: impresa (ragione sociale del DATORE DI LAVORO), lavoratore, codice_fiscale_lavoratore, mansione o qualifica lavorativa, tipo_comunicazione (assunzione/proroga/trasformazione/cessazione), tipo_contratto, data_inizio_rapporto, data_fine_contratto, data_proroga, data_scadenza (per proroga: data_proroga e/o data_scadenza)
+- IDONEITA: impresa (ragione sociale del DATORE DI LAVORO per cui è rilasciato il giudizio), lavoratore, mansione, data_emissione, data_scadenza. Se il documento riguarda più lavoratori, metti ogni nome come stringa semplice "COGNOME NOME" nell'array lavoratori (es. ["ROSSI MARIO","BIANCHI LUCA"], mai oggetti) e lascia lavoratore con il primo; non unire mai più nomi in un solo campo.
 - PREPOSTO (priorità su formazione lavoratori): lavoratore, codice_fiscale_lavoratore, corso, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore
 - ANTINCENDIO (priorità su formazione lavoratori): lavoratore, codice_fiscale_lavoratore, corso, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore, livello (1/2/3 secondo D.M. 02/09/2021; per attestati precedenti rischio basso/medio/elevato)
 - GRU (priorità su formazione lavoratori): lavoratore, codice_fiscale_lavoratore, corso, attrezzatura, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore
 - LAVORI_QUOTA (priorità su formazione lavoratori): attestato lavori in quota / uso DPI anticaduta di III categoria; stessi campi degli attestati (lavoratore, codice_fiscale_lavoratore, corso, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore)
 - CORSO_DATORE_LAVORO (priorità su formazione lavoratori): corso del datore di lavoro (Accordo Stato-Regioni 2025, anche modulo cantieri); stessi campi degli attestati. NON è il corso RSPP-datore di lavoro (quello è RSPP)
+- In ogni documento metti in impresa la ragione sociale dell'impresa a cui il documento è intestato (datore di lavoro, titolare della nomina, impresa della polizza ecc.), se indicata.
 - FORMAZIONE_* (solo attestati lavoratori, NON preposto/antincendio/gru): lavoratore, codice_fiscale_lavoratore, corso, durata_ore, rischio (basso/medio/alto/non indicato), data_erogazione, data_inizio, data_fine, data_scadenza (solo se espressa nel documento), soggetto_formatore, tipo_formazione (generale/specifica/generale_specifica)
 
 Classificazione NOMINA/DESIGNAZIONE (priorità massima su attestati formativi):

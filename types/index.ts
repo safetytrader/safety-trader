@@ -52,6 +52,10 @@ export type Maestranza = {
   /** Lavori in quota / DPI III categoria */
   quota?: string;
   unilav?: string;
+  /** Datore di lavoro risultante da UNILAV o idoneità */
+  datore?: string;
+  /** verificata_unilav | verificata_idoneita | altra_impresa_unilav | altra_impresa_idoneita */
+  appartenenza?: string;
 };
 
 /** Impresa esecutrice collegata a un cantiere */

@@ -241,6 +241,8 @@ function rowToMaestranzaApp(row) {
     gruista: row.gruista ?? "",
     quota: row.quota ?? "",
     unilav: row.unilav ?? "",
+    datore: row.datore ?? "",
+    appartenenza: row.appartenenza ?? "",
   };
 }
 
@@ -264,6 +266,8 @@ function maestranzaToDb(maestranza, impresaId) {
     gruista: maestranza.gruista ?? "",
     quota: maestranza.quota ?? "",
     unilav: maestranza.unilav ?? "",
+    datore: maestranza.datore ?? "",
+    appartenenza: maestranza.appartenenza ?? "",
   };
 }
 
@@ -273,7 +277,7 @@ export async function getMaestranzeByImpresa(impresaId) {
   const { data, error } = await supabase
     .from("maestranze")
     .select(
-      "nome, qualifica, dpi, idoneita, formazione_base, formazione_spec, preposto, ponteggiatori, antincendio, ps, confinati, mdt, ple, gruista, quota, unilav"
+      "nome, qualifica, dpi, idoneita, formazione_base, formazione_spec, preposto, ponteggiatori, antincendio, ps, confinati, mdt, ple, gruista, quota, unilav, datore, appartenenza"
     )
     .eq("impresa_id", impresaId)
     .order("created_at", { ascending: true });
@@ -482,7 +486,7 @@ export async function loadImpresaStateForAi(supabaseClient, impresaId) {
   const { data: maestranzeRows, error: maestranzeError } = await supabaseClient
     .from("maestranze")
     .select(
-      "nome, qualifica, dpi, idoneita, formazione_base, formazione_spec, preposto, ponteggiatori, antincendio, ps, confinati, mdt, ple, gruista, quota, unilav"
+      "nome, qualifica, dpi, idoneita, formazione_base, formazione_spec, preposto, ponteggiatori, antincendio, ps, confinati, mdt, ple, gruista, quota, unilav, datore, appartenenza"
     )
     .eq("impresa_id", impresaId)
     .order("created_at", { ascending: true });

@@ -383,7 +383,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const built = buildFastFinalUpdates(aiPayload, { fileName });
+    const built = buildFastFinalUpdates(aiPayload, { fileName, impresaNome });
     const documentType =
       built.documentType ||
       resolveDocumentTypeWithPriority(aiPayload, fileName) ||

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { replaceMaestranzeImpresa } from "@/lib/db";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { calcScadenza, normalizeWorkerName } from "@/lib/utils";
+import { calcScadenza, normalizeWorkerName, rapportoLavoro } from "@/lib/utils";
 
 const OPTIONAL_COLS = [
   { key: "preposto", label: "Preposto", scadType: "preposto" },
@@ -383,6 +383,8 @@ export function MaestranzeTab({
   const [showEditModal, setShowEditModal] = useState(false);
   const [editForm, setEditForm] = useState(emptyMaestranza());
 
+  const altraImpresa = imp.maestranze.filter(m => rapportoLavoro(m).tone === "bad");
+
   const visibleOptional = OPTIONAL_COLS.filter(col =>
     imp.maestranze.some(m => hasVal(m[col.key]))
   );
@@ -468,6 +470,15 @@ export function MaestranzeTab({
               Monitora idoneità sanitaria, DPI, formazione, UNILAV e abilitazioni
               operative delle maestranze.
             </p>
+            {altraImpresa.length ? (
+              <p style={{ marginTop: 8, color: "#b91c1c", fontWeight: 700, fontSize: 13 }}>
+                ⚠ {altraImpresa.length === 1 ? "1 lavoratore risulta" : `${altraImpresa.length} lavoratori risultano`}{" "}
+                dipendent{altraImpresa.length === 1 ? "e" : "i"} di un&apos;altra impresa (
+                {[...new Set(altraImpresa.map(m => m.datore).filter(Boolean))].join(", ")}): servono
+                l&apos;UNILAV e l&apos;idoneità rilasciata per questa impresa, oppure l&apos;impresa va inserita
+                come subaffidataria con i suoi documenti.
+              </p>
+            ) : null}
           </div>
           <div className="maestranze-header-right">
             <span className="maestranze-count-badge">
@@ -592,6 +603,25 @@ export function MaestranzeTab({
                           </td>
                           <td className="maestranze-td maestranze-td-name">
                             {normalizeWorkerName(m.nome) || "—"}
+                            {(() => {
+                              const r = rapportoLavoro(m);
+                              const color =
+                                r.tone === "bad" ? "#b91c1c" : r.tone === "ok" ? "#047857" : "#64748b";
+                              return (
+                                <span
+                                  style={{
+                                    display: "block",
+                                    fontSize: 11,
+                                    fontWeight: r.tone === "bad" ? 700 : 500,
+                                    color,
+                                    marginTop: 2,
+                                  }}
+                                >
+                                  {r.tone === "bad" ? "⚠ " : ""}
+                                  {r.text}
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="maestranze-td maestranze-td-qual">
                             {m.qualifica || "—"}
