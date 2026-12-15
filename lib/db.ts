@@ -380,6 +380,17 @@ export async function uploadDocumentForImpresa(impresaId, file) {
   return rowToDocumentApp(data);
 }
 
+/** Elimina un documento archiviato: file nello storage e riga in tabella. */
+export async function deleteDocumentForImpresa(doc) {
+  if (!doc?.id) throw new Error("Documento non valido");
+  if (doc.storagePath) {
+    const { error: storageError } = await supabase.storage.from("documents").remove([doc.storagePath]);
+    if (storageError) throw new Error(storageError.message);
+  }
+  const { error } = await supabase.from("documents").delete().eq("id", doc.id);
+  if (error) throw new Error(error.message);
+}
+
 export async function updateDocumentStatoAnalisi(documentId, statoAnalisi) {
   if (documentId == null || documentId === "") return;
 

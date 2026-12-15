@@ -17,7 +17,12 @@ import {
   planAnalyzeRequest,
 } from "@/lib/prepareAnalyzeRequest";
 import { canUseAiAnalysis, getAiUploadBlockMessage } from "@/lib/aiAccess";
-import { uploadDocumentForImpresa, updateDocumentStatoAnalisi } from "@/lib/db";
+import {
+  uploadDocumentForImpresa,
+  updateDocumentStatoAnalisi,
+  getDocumentsByImpresa,
+  deleteDocumentForImpresa,
+} from "@/lib/db";
 
 const EXTRACTED_FIELD_LABELS = {
   impresa: "Impresa",
@@ -105,6 +110,21 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
   const aiEnabled = canUseAiAnalysis(userProfile);
 
   const [reanalyzeAsk, setReanalyzeAsk] = useState(false);
+  // File scelti ma non ancora analizzati: l'utente conferma quali analizzare
+  const [pendingSelection, setPendingSelection] = useState([]);
+  // Conferma eliminazione e operazioni in corso sui documenti archiviati
+  const [deleteAskId, setDeleteAskId] = useState(null);
+  const [busyDocId, setBusyDocId] = useState(null);
+
+  /** Ricarica l'elenco dei documenti archiviati dal database. */
+  const refreshDocs = async () => {
+    try {
+      const docs = await getDocumentsByImpresa(activeImpresa);
+      updateImpresa(activeCantiere, activeImpresa, { uploadedFiles: docs });
+    } catch (err) {
+      console.error("Aggiornamento elenco documenti non riuscito:", err?.message || err);
+    }
+  };
 
   const runAnalysis = async (file, options = {}) => {
     const { silentResult = false, archive = true } = options;
@@ -215,9 +235,7 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
         } catch {
           /* stato non essenziale */
         }
-        updateImpresa(activeCantiere, activeImpresa, {
-          uploadedFiles: [...(imp.uploadedFiles || []), doc],
-        });
+        await refreshDocs();
       } catch (archiveErr) {
         console.error("Archiviazione documento non riuscita:", archiveErr?.message || archiveErr);
         archiveWarning = "Analisi completata, ma il file non è stato archiviato nei documenti dell'impresa.";
@@ -380,12 +398,52 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
       setErrorMessage("Seleziona un file PDF o un'immagine.");
       return;
     }
+    // Nessuna analisi automatica: prima si conferma quali file analizzare
+    setErrorMessage("");
+    setPendingSelection(files.map(file => ({ file, checked: true })));
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const confirmPendingSelection = () => {
+    const files = pendingSelection.filter(p => p.checked).map(p => p.file);
+    setPendingSelection([]);
+    if (!files.length) return;
     if (files.length === 1) {
       runAnalysis(files[0]);
       return;
     }
     runBatchAnalysis(files);
   };
+
+  const reanalyzeOne = async doc => {
+    if (!doc?.storagePath || analyzing) return;
+    setBusyDocId(doc.id);
+    try {
+      const { data, error } = await supabase.storage.from("documents").download(doc.storagePath);
+      if (error || !data) throw new Error(error?.message || "File non scaricabile");
+      const file = new File([data], doc.name, { type: doc.type || data.type || "application/pdf" });
+      await runAnalysis(file, { archive: false });
+    } catch (err) {
+      setErrorMessage(err?.message || "Rianalisi non riuscita.");
+    } finally {
+      setBusyDocId(null);
+    }
+  };
+
+  const deleteOne = async doc => {
+    setDeleteAskId(null);
+    setBusyDocId(doc.id);
+    try {
+      await deleteDocumentForImpresa(doc);
+      await refreshDocs();
+    } catch (err) {
+      setErrorMessage(err?.message || "Eliminazione non riuscita.");
+    } finally {
+      setBusyDocId(null);
+    }
+  };
+
+  const archivedDocs = (imp.uploadedFiles || []).filter(d => d?.id && d?.storagePath);
 
   const handleRetry = () => {
     if (pendingFile) {
@@ -542,6 +600,50 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
               </div>
             ) : null}
 
+            {pendingSelection.length > 0 && !analyzing ? (
+              <div className="upload-status-card">
+                <span className="upload-status-text">
+                  File selezionati: togli la spunta a quelli da non analizzare
+                </span>
+                <ul style={{ listStyle: "none", padding: 0, margin: "8px 0", width: "100%" }}>
+                  {pendingSelection.map((p, idx) => (
+                    <li key={`${p.file.name}-${idx}`} style={{ padding: "4px 0" }}>
+                      <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={p.checked}
+                          onChange={() =>
+                            setPendingSelection(prev =>
+                              prev.map((q, i) => (i === idx ? { ...q, checked: !q.checked } : q))
+                            )
+                          }
+                        />
+                        <span>{p.file.name}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="upload-btn upload-btn-primary"
+                    disabled={!pendingSelection.some(p => p.checked)}
+                    onClick={confirmPendingSelection}
+                  >
+                    Analizza {pendingSelection.filter(p => p.checked).length} document
+                    {pendingSelection.filter(p => p.checked).length === 1 ? "o" : "i"}
+                  </button>
+                  <button
+                    type="button"
+                    className="upload-btn upload-btn-secondary"
+                    onClick={() => setPendingSelection([])}
+                  >
+                    Annulla
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             {batchQueue.length > 0 ? (
               <div className="upload-status-card">
                 <span className="upload-status-text">Coda analisi</span>
@@ -550,6 +652,72 @@ export function UploadTab({ imp, activeCantiere, activeImpresa, updateImpresa, u
                     <li key={item.id}>
                       {item.name}: {item.status}
                       {item.error ? ` (${item.error})` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {archivedDocs.length > 0 ? (
+              <div className="upload-status-card" style={{ alignItems: "stretch" }}>
+                <span className="upload-status-text">Documenti archiviati ({archivedDocs.length})</span>
+                <span className="upload-status-hint">
+                  Eliminare un documento non annulla i dati che ha già aggiornato (allegati, maestranze, checklist).
+                </span>
+                <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0", width: "100%" }}>
+                  {archivedDocs.map(doc => (
+                    <li
+                      key={doc.id}
+                      style={{
+                        display: "flex",
+                        gap: 8,
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                        padding: "6px 0",
+                        borderTop: "1px solid #e2e8f0",
+                        fontSize: 13,
+                      }}
+                    >
+                      <span style={{ flex: "1 1 260px", wordBreak: "break-word" }}>{doc.name}</span>
+                      {deleteAskId === doc.id ? (
+                        <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                          <span>Eliminare definitivamente?</span>
+                          <button
+                            type="button"
+                            className="upload-btn upload-btn-primary"
+                            onClick={() => deleteOne(doc)}
+                          >
+                            Elimina
+                          </button>
+                          <button
+                            type="button"
+                            className="upload-btn upload-btn-secondary"
+                            onClick={() => setDeleteAskId(null)}
+                          >
+                            Annulla
+                          </button>
+                        </span>
+                      ) : (
+                        <span style={{ display: "flex", gap: 6 }}>
+                          <button
+                            type="button"
+                            className="upload-btn upload-btn-secondary"
+                            disabled={analyzing || !aiEnabled || busyDocId != null}
+                            onClick={() => reanalyzeOne(doc)}
+                          >
+                            {busyDocId === doc.id && analyzing ? "Analisi…" : "Rianalizza"}
+                          </button>
+                          <button
+                            type="button"
+                            className="upload-btn upload-btn-secondary"
+                            disabled={analyzing || busyDocId != null}
+                            onClick={() => setDeleteAskId(doc.id)}
+                          >
+                            Elimina
+                          </button>
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
