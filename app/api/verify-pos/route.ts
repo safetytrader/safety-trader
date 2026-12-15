@@ -5,6 +5,12 @@ import { logAiCredit } from "@/lib/logAiCredit";
 import { calculateAiCostEur } from "@/lib/aiPricing";
 import { CHECKLIST_ITEMS } from "@/lib/constants";
 import {
+  verificaIncrociata,
+  type AnalisiDoc,
+  type FigurePos,
+  type MaestranzaLite,
+} from "@/lib/crossCheck";
+import {
   MAX_POS_CHARS,
   isPosEngine,
   resolveModel,
@@ -200,7 +206,20 @@ export async function POST(request: Request) {
       if (pos.truncatedAt) avvisi.push(`Il POS è stato letto fino a pagina ${pos.truncatedAt - 1}: documento troppo lungo.`);
       if (group.usaPsc && !contesto.pscFileName) avvisi.push("PSC del cantiere non caricato: confronto con il PSC non eseguito.");
       if (pscSel.parziale) avvisi.push("PSC lungo: per il confronto sono state usate le pagine più pertinenti.");
-      result = { voci, avvisi };
+      // Gruppo "a": nominativi delle figure dichiarati nel POS, per la verifica incrociata
+      let figure: Record<string, { nome: string; pagina: number | null } | null> | null = null;
+      if (group.ids.includes("a5") && json.figure && typeof json.figure === "object") {
+        figure = {};
+        for (const k of ["datore_lavoro", "rspp", "medico_competente", "rls"]) {
+          const f = (json.figure as Record<string, unknown>)[k] as Record<string, unknown> | string | null;
+          const nome = typeof f === "string" ? f : String((f as Record<string, unknown>)?.nome || "");
+          const pag = typeof f === "object" && f ? Number((f as Record<string, unknown>).pagina) : NaN;
+          figure[k] = nome.trim() && nome.trim().toLowerCase() !== "null"
+            ? { nome: nome.trim(), pagina: Number.isFinite(pag) ? pag : null }
+            : null;
+        }
+      }
+      result = { voci, avvisi, figure };
     }
 
     if (step === "validatore") {
@@ -262,7 +281,47 @@ export async function POST(request: Request) {
         }
       }
 
-      const esitoProposto = computeEsito(voci);
+      // Verifica incrociata delle figure e del rapporto di lavoro (solo codice, nessuna chiamata AI)
+      let incroci: ReturnType<typeof verificaIncrociata> | null = null;
+      try {
+        const { data: docsRows } = await supabase
+          .from("documents")
+          .select("nome_file")
+          .eq("impresa_id", impresaId);
+        const nomiFile = new Set((docsRows || []).map(r => String(r.nome_file || "")));
+        const { data: anaRows } = await supabase
+          .from("document_analysis")
+          .select("document_type, extracted_data, created_at")
+          .eq("impresa_id", impresaId)
+          .order("created_at", { ascending: false })
+          .limit(500);
+        // Ultima analisi per file ancora archiviato
+        const visti = new Set<string>();
+        const analisi = (anaRows || []).filter(r => {
+          const fn = String((r.extracted_data as Record<string, unknown>)?.file_name || "");
+          if (!fn || !nomiFile.has(fn) || visti.has(fn)) return false;
+          visti.add(fn);
+          return true;
+        }) as AnalisiDoc[];
+        const { data: maeRows } = await supabase
+          .from("maestranze")
+          .select("nome, idoneita, unilav, datore, appartenenza")
+          .eq("impresa_id", impresaId);
+        incroci = verificaIncrociata({
+          impresaNome: contesto.impresaNome,
+          figurePos: (body.figurePos || null) as FigurePos | null,
+          analisi,
+          maestranze: (maeRows || []) as MaestranzaLite[],
+          dataVerifica: new Date().toISOString().slice(0, 10),
+        });
+        if (!analisi.length) {
+          incroci.avvisi.push("Verifica incrociata: rianalizzare i documenti dell'impresa per leggere i nominativi (analisi precedenti senza dati).");
+        }
+      } catch (e) {
+        console.error("[POS verifica] verifica incrociata non riuscita", e instanceof Error ? e.message : e);
+      }
+
+      const esitoProposto = computeEsito([...voci, ...(incroci?.rilievi || [])]);
       const osservazioni = Array.isArray(json.osservazioni_generali)
         ? json.osservazioni_generali.map(String).filter(Boolean).slice(0, 10)
         : [];
@@ -285,8 +344,8 @@ export async function POST(request: Request) {
           items: Object.fromEntries(voci.map(v => [v.id, v])),
           esito_proposto: esitoProposto,
           sintesi,
-          team: { osservazioni_generali: osservazioni },
-          warnings: avvisi,
+          team: { osservazioni_generali: osservazioni, incroci },
+          warnings: [...avvisi, ...(incroci?.avvisi || [])],
           model: usage[0]?.model || null,
           cost_eur: costoPrecedente + costOf(usage),
         })
@@ -299,6 +358,7 @@ export async function POST(request: Request) {
         esitoProposto,
         osservazioniGenerali: osservazioni,
         sintesi,
+        incroci,
         verificaId: saved?.id || null,
       };
     }

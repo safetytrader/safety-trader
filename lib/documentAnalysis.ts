@@ -500,6 +500,20 @@ function normalizeExtractedData(raw = {}) {
     data_proroga: raw.data_proroga ?? null,
     data_inizio: raw.data_inizio ?? null,
     data_fine: raw.data_fine ?? null,
+    figure:
+      raw.figure && typeof raw.figure === "object"
+        ? Object.fromEntries(
+            ["datore_lavoro", "rspp", "medico_competente", "rls"].map(k => {
+              const v = raw.figure[k];
+              const s = typeof v === "string" ? v.trim() : v && typeof v === "object" ? String(v.nome || "").trim() : "";
+              return [k, s && s.toLowerCase() !== "null" ? s : null];
+            })
+          )
+        : null,
+    medico: typeof raw.medico === "string" && raw.medico.trim() ? raw.medico.trim() : null,
+    distaccante: raw.distaccante ?? null,
+    distaccatario: raw.distaccatario ?? null,
+    data_fine_distacco: raw.data_fine_distacco ?? null,
     documento_parziale:
       raw.documento_parziale === true || raw.documento_parziale === "true" ? true : null,
     ente: raw.ente ?? null,
@@ -1613,7 +1627,25 @@ export function mapExtractedToUpdates(documentType, extracted = {}, meta = {}) {
     case "UNILAV": {
       const w = workerFromExtracted(extracted, {}, { withQualifica: true });
       if (!w) break;
-      if (employer.altra) {
+      const isDistacco =
+        /distacc/i.test(String(extracted.tipo_comunicazione || "")) || Boolean(extracted.distaccatario);
+      const distaccatario = String(extracted.distaccatario || "").trim();
+      if (
+        isDistacco &&
+        distaccatario &&
+        meta.impresaNome &&
+        impresaNamesReasonablyMatch(meta.impresaNome, distaccatario)
+      ) {
+        // Distacco verso questa impresa (art. 30 D.Lgs. 276/2003): il lavoratore opera per l'impresa
+        w.datore = String(extracted.distaccante || employer.emp || "").trim();
+        w.appartenenza = "distacco_unilav";
+        const fine = normalizeDate(extracted.data_fine_distacco || extracted.data_fine_contratto || extracted.data_scadenza);
+        if (fine) w.unilav = fine;
+        else mappingWarnings.push("UNILAV di distacco: data di fine distacco non trovata.");
+        mappingWarnings.push(
+          `Lavoratore in distacco da ${w.datore || "altra impresa"}: serve l'idoneità del medico competente dell'impresa distaccataria.`
+        );
+      } else if (employer.altra) {
         // Il rapporto di lavoro è con un'altra impresa
         w.datore = employer.altra;
         w.appartenenza = "altra_impresa_unilav";

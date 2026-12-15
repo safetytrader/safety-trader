@@ -75,6 +75,13 @@ Estrai solo campi pertinenti al tipo:
 - LAVORI_QUOTA (priorità su formazione lavoratori): attestato lavori in quota / uso DPI anticaduta di III categoria; stessi campi degli attestati (lavoratore, codice_fiscale_lavoratore, corso, data_erogazione, data_inizio, data_fine, data_scadenza se espressa, durata_ore)
 - CORSO_DATORE_LAVORO (priorità su formazione lavoratori): corso del datore di lavoro (Accordo Stato-Regioni 2025, anche modulo cantieri); stessi campi degli attestati. NON è il corso RSPP-datore di lavoro (quello è RSPP)
 - In ogni documento metti in impresa la ragione sociale dell'impresa a cui il documento è intestato (datore di lavoro, titolare della nomina, impresa della polizza ecc.), se indicata.
+- FIGURE DELLA SICUREZZA: in figure riporta nome e cognome delle figure dell'impresa che compaiono nel documento (anche come firmatari), altrimenti null:
+  datore_lavoro (datore di lavoro / legale rappresentante / titolare), rspp, medico_competente, rls.
+  Esempi: DVR anche solo pagina firme → tutte le figure che firmano; VISURA → datore_lavoro = legale rappresentante o amministratore unico; dichiarazioni (art. 14, ITP, DOMA) → datore_lavoro = chi firma per l'impresa; nomina → la figura nominata e il datore che nomina.
+- NOMINE: in lavoratore metti la persona NOMINATA (RSPP, medico competente, RLS eletto), non il datore di lavoro.
+- IDONEITA: in medico metti nome e cognome del medico che firma il giudizio.
+- ATTESTATI RSPP/ASPP/RLS: in corso riporta il titolo esatto (es. "RSPP Modulo B", "Aggiornamento RSPP 40 ore", "Corso RSPP datore di lavoro", "RLS 32 ore", "Aggiornamento RLS 4 ore").
+- UNILAV DI DISTACCO: tipo_comunicazione = "distacco"; distaccante = impresa datore di lavoro che distacca; distaccatario = impresa presso cui il lavoratore è distaccato; data_fine_distacco; impresa = distaccante.
 - FORMAZIONE_* (solo attestati lavoratori, NON preposto/antincendio/gru): lavoratore, codice_fiscale_lavoratore, corso, durata_ore, rischio (basso/medio/alto/non indicato), data_erogazione, data_inizio, data_fine, data_scadenza (solo se espressa nel documento), soggetto_formatore, tipo_formazione (generale/specifica/generale_specifica)
 
 Classificazione NOMINA/DESIGNAZIONE (priorità massima su attestati formativi):
@@ -133,12 +140,17 @@ Schema:
     "soggetto_formatore": null,
     "tipo_formazione": null,
     "attrezzatura": null,
+    "figure": {"datore_lavoro": null, "rspp": null, "medico_competente": null, "rls": null},
+    "medico": null,
+    "distaccante": null,
+    "distaccatario": null,
+    "data_fine_distacco": null,
     "documento_parziale": null
   },
   "warnings": []
 }`;
 
-const MAX_OUTPUT_TOKENS = 600;
+const MAX_OUTPUT_TOKENS = 900;
 const MAX_OUTPUT_TOKENS_POS_REFS_GROUP = 1800;
 const MAX_OUTPUT_TOKENS_IDONEITA_VISION = 500;
 

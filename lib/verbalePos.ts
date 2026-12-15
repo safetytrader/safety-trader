@@ -12,6 +12,7 @@ import {
   type Ruolo,
   type VoceVerifica,
 } from "@/lib/posVerification";
+import type { RisultatoIncroci } from "@/lib/crossCheck";
 
 type Cantiere = { nome?: string; indirizzo?: string; cse?: string; ruolo?: string } | null;
 type Impresa = { id?: string; nome?: string; attivita?: string; checks?: Record<string, string> };
@@ -26,7 +27,7 @@ export type VerificaSalvata = {
   psc_file_name: string | null;
   items: Record<string, VoceVerifica>;
   sintesi: string | null;
-  team: { osservazioni_generali?: string[] } | null;
+  team: { osservazioni_generali?: string[]; incroci?: RisultatoIncroci | null } | null;
   warnings: string[] | null;
   created_at: string;
   confermata_at: string | null;
@@ -77,6 +78,31 @@ export function vociVerifica(v: VerificaSalvata): VoceVerifica[] {
     .filter(Boolean) as VoceVerifica[];
 }
 
+/** Rilievi della verifica incrociata (figure, nomine, formazione, idoneità, rapporto di lavoro). */
+export function incrociVerifica(v: VerificaSalvata): VoceVerifica[] {
+  return (v.team?.incroci?.rilievi || []) as VoceVerifica[];
+}
+
+/** Voci della checklist più i rilievi della verifica incrociata. */
+export function tutteLeVoci(v: VerificaSalvata): VoceVerifica[] {
+  return [...vociVerifica(v), ...incrociVerifica(v)];
+}
+
+/** Tabella della verifica incrociata delle figure, per verbale e report. */
+export function incrociTableHtml(v: VerificaSalvata) {
+  const righe = v.team?.incroci?.righe || [];
+  if (!righe.length) return "";
+  const esitoTxt = { coerente: "Coerente", incongruente: "Incongruente", incompleto: "Incompleto" } as const;
+  return `<table class="vp-tbl">
+    <thead><tr><th>Figura</th><th>POS</th><th>DVR</th><th>Nomina / visura</th><th>Formazione / idoneità</th><th class="c-g">Esito</th></tr></thead>
+    <tbody>${righe
+      .map(
+        r => `<tr><td><strong>${esc(r.label)}</strong></td><td>${esc(r.pos)}</td><td>${esc(r.dvr)}</td><td>${esc(r.nomina)}</td><td>${esc(r.formazione)}</td><td class="c-g">${esc(esitoTxt[r.esito] || r.esito)}</td></tr>`
+      )
+      .join("")}</tbody>
+  </table>`;
+}
+
 /** Rilievi numerati: prima i bloccanti, poi da integrare, poi osservazioni; in ordine di checklist. */
 export function rilieviNumerati(voci: VoceVerifica[]) {
   return voci
@@ -107,7 +133,7 @@ export function rilieviTableHtml(voci: VoceVerifica[]) {
         ({ n, v }) => `<tr class="g-${esc(v.gravita || "da_integrare")}">
         <td class="c-n">${n}</td>
         <td class="c-g"><span class="vp-pill vp-${esc(v.gravita || "da_integrare")}">${esc(GRAVITA_LABEL[v.gravita || "da_integrare"])}</span></td>
-        <td><strong>${esc(v.id.toUpperCase())} — ${esc(label[v.id])}</strong><br/>${esc(v.rilievo || v.motivazione || "")}${
+        <td><strong>${esc(v.id.toUpperCase())} — ${esc((v as VoceVerifica & { label?: string }).label || label[v.id])}</strong><br/>${esc(v.rilievo || v.motivazione || "")}${
           pagineEvidenza(v) !== "—" ? `<br/><span class="vp-meta">POS ${esc(pagineEvidenza(v))}</span>` : ""
         }</td>
         <td>${esc(v.integrazione || "—")}</td>
@@ -153,8 +179,9 @@ function prescrizioni(esito: string, ruolo: Ruolo, ril: ReturnType<typeof riliev
 
 export function buildVerbalePosHtml(cantiere: Cantiere, imp: Impresa, user: UserLike, ver: VerificaSalvata) {
   const voci = vociVerifica(ver);
-  const esito = computeEsito(voci);
-  const ril = rilieviNumerati(voci);
+  const tutte = tutteLeVoci(ver);
+  const esito = computeEsito(tutte);
+  const ril = rilieviNumerati(tutte);
   const rilByVoce = Object.fromEntries(ril.map(r => [r.v.id, r.n]));
   const md = (user?.user_metadata || {}) as Record<string, unknown>;
   const verificatore = [md.nome, md.cognome].map(x => String(x ?? "").trim()).filter(Boolean).join(" ");
@@ -224,7 +251,8 @@ export function buildVerbalePosHtml(cantiere: Cantiere, imp: Impresa, user: User
   </div>
 
   <h2>3. Rilievi</h2>
-  ${rilieviTableHtml(voci)}
+  ${rilieviTableHtml(tutte)}
+  ${incrociTableHtml(ver) ? `<p class="vp-meta" style="margin-top:8px"><strong>Verifica incrociata delle figure</strong> — nominativi e formazione di datore di lavoro, RSPP, medico competente e RLS confrontati tra POS, DVR, visura, nomine, attestati e idoneità sanitarie (rilievi X).</p>${incrociTableHtml(ver)}` : ""}
 
   ${osservazioni.length ? `<h2>4. Osservazioni generali sul documento</h2><ul>${osservazioni.map(o => `<li>${esc(o)}</li>`).join("")}</ul>` : ""}
 

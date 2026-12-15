@@ -13,6 +13,13 @@ export function rapportoLavoro(m) {
     const fonte = app.endsWith("_unilav") ? "UNILAV" : "idoneità sanitaria";
     return { tone: "bad", text: `Dipendente di ${datore || "altra impresa"} (da ${fonte})` };
   }
+  if (app === "distacco_unilav") {
+    const fine = String(m?.unilav || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return {
+      tone: "ok",
+      text: `In distacco da ${datore || "altra impresa"}${fine ? ` fino al ${fine[3]}/${fine[2]}/${fine[1]}` : ""}`,
+    };
+  }
   if (app === "verificata_unilav") return { tone: "ok", text: "Rapporto verificato (UNILAV)" };
   if (app === "verificata_idoneita") return { tone: "ok", text: "Rapporto verificato (idoneità)" };
   return { tone: "unknown", text: "Rapporto di lavoro da verificare" };

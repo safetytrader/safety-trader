@@ -593,6 +593,7 @@ export async function POST(request: Request) {
       summary: aiPayload.summary,
       extracted_data: {
         ...(aiPayload.extracted_data || {}),
+        file_name: fileName,
         analysis_mode: analysisMode,
         route_mode: routeMode,
         pos_references_found: posReferencesFound,

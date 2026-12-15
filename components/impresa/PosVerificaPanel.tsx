@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { extractPdfPagesFromFile, type PdfPageText } from "@/lib/clientPdfText";
 import { upsertChecklistImpresa } from "@/lib/db";
 import { CHECKLIST_ITEMS } from "@/lib/constants";
+import type { RisultatoIncroci } from "@/lib/crossCheck";
 import { fileNameLooksLikePos } from "@/lib/likelyPosDocument";
 import {
   POS_ENGINES,
@@ -41,6 +42,7 @@ type Verifica = {
   avvisi: string[];
   createdAt: string | null;
   model?: string | null;
+  incroci?: RisultatoIncroci | null;
 };
 
 const MAX_POS_PAGES = 400;
@@ -108,6 +110,7 @@ function rowToVerifica(row: Record<string, unknown>): Verifica {
     avvisi: Array.isArray(row.warnings) ? (row.warnings as unknown[]).map(String) : [],
     createdAt: (row.created_at as string) || null,
     model: (row.model as string) || null,
+    incroci: (team.incroci as RisultatoIncroci) || null,
   };
 }
 
@@ -145,7 +148,7 @@ export function PosVerificaPanel({
   // Risultati parziali della verifica in corso: se un passaggio fallisce, "Riprendi" rifà solo quello
   const partialRef = useRef<{
     key: string;
-    gruppi: Record<string, { voci: VoceVerifica[]; avvisi: string[] }>;
+    gruppi: Record<string, { voci: VoceVerifica[]; avvisi: string[]; figure?: unknown }>;
     validate?: VoceVerifica[];
     costo: number;
   } | null>(null);
@@ -232,6 +235,7 @@ export function PosVerificaPanel({
           partial.gruppi[g.id] = {
             voci: (data.voci as VoceVerifica[]) || [],
             avvisi: (data.avvisi as string[]) || [],
+            figure: data.figure || null,
           };
           partial.costo += Number(data.costoEur) || 0;
           log(`   ✓ ${g.label}`);
@@ -271,6 +275,7 @@ export function PosVerificaPanel({
           ...base,
           step: "asl",
           voci: val.voci,
+          figurePos: Object.values(partial.gruppi).map(g => g.figure).find(Boolean) || null,
           avvisi: [...new Set(avvisi)],
           costoPrecedenteEur: costo,
         })
@@ -288,7 +293,8 @@ export function PosVerificaPanel({
         esitoProposto: (asl.esitoProposto as string) || null,
         sintesi: String(asl.sintesi || ""),
         osservazioni: (asl.osservazioniGenerali as string[]) || [],
-        avvisi: [...new Set(avvisi)],
+        avvisi: [...new Set([...avvisi, ...(((asl.incroci as RisultatoIncroci | null)?.avvisi) || [])])],
+        incroci: (asl.incroci as RisultatoIncroci) || null,
         createdAt: new Date().toISOString(),
         model: motore,
       });
@@ -329,7 +335,7 @@ export function PosVerificaPanel({
         else delete checkRefs[v.id];
       }
       await upsertChecklistImpresa(impresaId, checks, imp.note ?? "", checkRefs);
-      const esito = computeEsito(verifica.voci);
+      const esito = computeEsito([...verifica.voci, ...(verifica.incroci?.rilievi || [])]);
       if (verifica.id) {
         const { error: err } = await supabase
           .from("pos_verifiche")
@@ -352,7 +358,7 @@ export function PosVerificaPanel({
     }
   }
 
-  const esitoCorrente = verifica ? computeEsito(verifica.voci) : null;
+  const esitoCorrente = verifica ? computeEsito([...verifica.voci, ...(verifica.incroci?.rilievi || [])]) : null;
   const conteggi = useMemo(() => {
     const out = { idoneo: 0, non_idoneo: 0, assente: 0, non_applicabile: 0, bloccanti: 0 };
     for (const v of verifica?.voci || []) {
@@ -478,6 +484,56 @@ export function PosVerificaPanel({
             Voci g2 (PiMUS) e lettera l (formazione) escluse dalla verifica del POS: sono documenti a parte. La formazione si valuta sugli attestati
             nella scheda Maestranze e la conferma non modifica queste voci.
           </p>
+          {verifica.incroci ? (
+            <div className="pv-box">
+              <strong>Verifica incrociata delle figure (POS, DVR, nomine, attestati, idoneità)</strong>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 6 }}>
+                <thead>
+                  <tr>
+                    {["Figura", "POS", "DVR", "Nomina / visura", "Formazione", "Esito"].map(h => (
+                      <th key={h} style={{ textAlign: "left", borderBottom: "1px solid #cbd5e1", padding: "4px 6px" }}>
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {verifica.incroci.righe.map(r => (
+                    <tr key={r.figura}>
+                      <td style={{ padding: "4px 6px", fontWeight: 600 }}>{r.label}</td>
+                      <td style={{ padding: "4px 6px" }}>{r.pos}</td>
+                      <td style={{ padding: "4px 6px" }}>{r.dvr}</td>
+                      <td style={{ padding: "4px 6px" }}>{r.nomina}</td>
+                      <td style={{ padding: "4px 6px" }}>{r.formazione}</td>
+                      <td
+                        style={{
+                          padding: "4px 6px",
+                          fontWeight: 700,
+                          color: r.esito === "coerente" ? "#047857" : r.esito === "incongruente" ? "#b91c1c" : "#b45309",
+                        }}
+                      >
+                        {r.esito === "coerente" ? "Coerente" : r.esito === "incongruente" ? "Incongruente" : "Incompleto"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {verifica.incroci.rilievi.length ? (
+                <ul style={{ marginTop: 8 }}>
+                  {verifica.incroci.rilievi.map(r => (
+                    <li key={r.id}>
+                      <strong>
+                        [{r.gravita === "bloccante" ? "Bloccante" : r.gravita === "osservazione" ? "Osservazione" : "Da integrare"}] {r.label}
+                      </strong>
+                      : {r.rilievo}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p style={{ marginTop: 6 }}>Nessuna incongruenza tra i documenti.</p>
+              )}
+            </div>
+          ) : null}
           {verifica.osservazioni.length ? (
             <div className="pv-box">
               <strong>Osservazioni generali sul documento</strong>

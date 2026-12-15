@@ -683,7 +683,15 @@ ${posText}
     text: `${pscMancante}VOCI DA VALUTARE:
 ${vociText(ids)}
 
-Valuta ora tutte e sole le voci ${ids.join(", ")}.`,
+Valuta ora tutte e sole le voci ${ids.join(", ")}.${
+      ids.includes("a5")
+        ? `
+
+Nello stesso JSON aggiungi anche "figure" con i nominativi indicati nel POS (null se assenti), copiati come scritti, con la pagina:
+"figure": {"datore_lavoro": {"nome": "...", "pagina": 3}, "rspp": {...}, "medico_competente": {...}, "rls": {...}}
+Per RLS, se il POS indica il RLST territoriale, metti il nome e aggiungi "(RLST)".`
+        : ""
+    }`,
   };
 }
 
