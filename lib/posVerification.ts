@@ -191,7 +191,8 @@ const VALID_GRAVITA: Gravita[] = ["bloccante", "da_integrare", "osservazione"];
 
 // ── Limiti di testo ────────────────────────────────────────────────────────────
 export const MAX_POS_CHARS = 380_000; // ~100 pagine dense
-const MAX_PSC_CHARS = 100_000;
+// Estratto del PSC: le pagine più pertinenti fino a ~50.000 caratteri (~13k token)
+const MAX_PSC_CHARS = 50_000;
 const MAX_CITED_CHARS = 90_000;
 
 // ── Testo ─────────────────────────────────────────────────────────────────────
@@ -282,8 +283,8 @@ export function resolveModel() {
 
 /** Motori selezionabili per la verifica del POS (le altre analisi usano sempre GPT). */
 export const POS_ENGINES = [
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — approfondita", costo: "circa 0,80 € per POS di 70 pagine" },
-  { id: "gpt-4.1-mini", label: "GPT-4.1 mini — rapida ed economica", costo: "circa 0,16 € per POS di 70 pagine" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — approfondita", costo: "circa 0,70 € per POS di 70 pagine" },
+  { id: "gpt-4.1-mini", label: "GPT-4.1 mini — rapida ed economica", costo: "circa 0,14 € per POS di 70 pagine" },
 ] as const;
 export type PosEngine = (typeof POS_ENGINES)[number]["id"];
 export function isPosEngine(v: unknown): v is PosEngine {
@@ -291,7 +292,12 @@ export function isPosEngine(v: unknown): v is PosEngine {
 }
 
 /** Testo per il modello: "cacheable" è il prefisso identico tra le chiamate (contesto + POS). */
-export type PromptParts = { cacheable?: string; text: string };
+export type PromptParts = {
+  cacheable?: string;
+  /** Secondo prefisso in cache (il PSC): uguale per i gruppi che lo usano */
+  cacheablePsc?: string;
+  text: string;
+};
 
 async function fetchWithTimeout(url: string, init: RequestInit, ms: number) {
   const controller = new AbortController();
@@ -323,6 +329,10 @@ async function callClaudeJson(
     // Il prefisso (istruzioni di sistema + contesto + POS) è uguale per tutti i gruppi di voci:
     // la prima chiamata lo scrive in cache, le successive lo leggono a un ventesimo del prezzo.
     content.push({ type: "text", text: prompt.cacheable, cache_control: { type: "ephemeral" } });
+  }
+  if (prompt.cacheablePsc) {
+    // Il PSC è uguale per i gruppi b-c e g-h: il secondo lo legge dalla cache
+    content.push({ type: "text", text: prompt.cacheablePsc, cache_control: { type: "ephemeral" } });
   }
   content.push({ type: "text", text: prompt.text });
 
@@ -420,7 +430,7 @@ export async function callModelJson(
     return callClaudeJson(model, systemText, parts, maxOutputTokens, usage);
   }
   // OpenAI: il prefisso uguale viene messo in cache in automatico, basta che venga per primo
-  const userText = parts.cacheable ? `${parts.cacheable}\n\n${parts.text}` : parts.text;
+  const userText = [parts.cacheable, parts.cacheablePsc, parts.text].filter(Boolean).join("\n\n");
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("Chiave OpenAI non configurata.");
   const isReasoning = /^(gpt-5|o\d)/i.test(model);
@@ -650,11 +660,15 @@ export function buildTecnicoPrompt(params: {
   posTroncatoDaPagina: number | null;
   pscText: string;
   pscParziale: boolean;
+  usaPsc?: boolean;
 }) {
-  const { ids, contesto, posText, posTroncatoDaPagina, pscText, pscParziale } = params;
+  const { ids, contesto, posText, posTroncatoDaPagina, pscText, pscParziale, usaPsc = true } = params;
   const psc = pscText
-    ? `\n\nPSC DEL CANTIERE${pscParziale ? " (estratto delle pagine più pertinenti)" : ""}:\n===\n${pscText}\n===`
-    : "\n\nPSC DEL CANTIERE: non disponibile. Per le voci che richiedono il confronto con il PSC valuta ciò che risulta dal solo POS e scrivi nella motivazione che il confronto con il PSC non è stato possibile.";
+    ? `PSC DEL CANTIERE${pscParziale ? " (estratto delle pagine più pertinenti)" : ""}:\n===\n${pscText}\n===`
+    : "";
+  const pscMancante = pscText || !usaPsc
+    ? ""
+    : "PSC DEL CANTIERE: non disponibile. Per le voci che richiedono il confronto con il PSC valuta ciò che risulta dal solo POS e scrivi nella motivazione che il confronto con il PSC non è stato possibile.\n\n";
   const tronco = posTroncatoDaPagina
     ? `\nATTENZIONE: il testo del POS è stato troncato a partire da pagina ${posTroncatoDaPagina}; segnalalo nella motivazione delle voci per cui conta.`
     : "";
@@ -665,9 +679,8 @@ TESTO DEL POS:${tronco}
 ===
 ${posText}
 ===`,
-    text: `${psc.trim()}
-
-VOCI DA VALUTARE:
+    ...(psc ? { cacheablePsc: psc } : {}),
+    text: `${pscMancante}VOCI DA VALUTARE:
 ${vociText(ids)}
 
 Valuta ora tutte e sole le voci ${ids.join(", ")}.`,

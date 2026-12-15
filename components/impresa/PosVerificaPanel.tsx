@@ -240,6 +240,9 @@ export function PosVerificaPanel({
           log(`   ✗ ${g.label}: ${err instanceof Error ? err.message : "errore"}`);
         }
       };
+      // Parte per primo un gruppo che usa il PSC: scrive in cache POS e PSC insieme
+      const iPsc = queue.findIndex(g => g.usaPsc);
+      if (iPsc > 0) queue.unshift(queue.splice(iPsc, 1)[0]);
       if (queue.length) await runGroup(queue.shift()!);
       const workers = Array.from({ length: 3 }, async () => {
         while (queue.length) await runGroup(queue.shift()!);

@@ -179,6 +179,7 @@ export async function POST(request: Request) {
           posTroncatoDaPagina: pos.truncatedAt,
           pscText: pscSel.text,
           pscParziale: pscSel.parziale,
+          usaPsc: group.usaPsc,
         }),
         5000,
         usage,
