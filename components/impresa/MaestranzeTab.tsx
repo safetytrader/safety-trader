@@ -473,10 +473,10 @@ export function MaestranzeTab({
             {altraImpresa.length ? (
               <p style={{ marginTop: 8, color: "#b91c1c", fontWeight: 700, fontSize: 13 }}>
                 ⚠ {altraImpresa.length === 1 ? "1 lavoratore risulta" : `${altraImpresa.length} lavoratori risultano`}{" "}
-                dipendent{altraImpresa.length === 1 ? "e" : "i"} di un&apos;altra impresa (
+                {altraImpresa.length === 1 ? "dipendente" : "dipendenti"} di un&apos;altra impresa (
                 {[...new Set(altraImpresa.map(m => m.datore).filter(Boolean))].join(", ")}): servono
-                l&apos;UNILAV e l&apos;idoneità rilasciata per questa impresa, oppure l&apos;impresa va inserita
-                come subaffidataria con i suoi documenti.
+                l&apos;UNILAV di assunzione o di distacco verso questa impresa e l&apos;idoneità del medico
+                competente di questa impresa.
               </p>
             ) : null}
           </div>
