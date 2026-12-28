@@ -383,6 +383,21 @@ export async function apriArchivio(
     },
   };
 
+  async function eliminaBozza(x: Verbale) {
+    clearTimeout(timer);
+    await incorso;
+    attesa.delete(x.id);
+    const cartella = `${mie}${x.id}`;
+    const { data, error } = await supabase.from("sopralluoghi").delete().eq("id", x.id).eq("stato", "bozza").select("id");
+    if (error) throw errore(error);
+    if (!data?.length) throw new Error("La bozza non è stata eliminata: ricarica la pagina.");
+    fermi.add(x.id);
+    await scordaCopia(x.id);
+    const chiavi = (await su<IDBValidKey[]>("foto", "readonly", s => s.getAllKeys()).catch(() => [])) as string[];
+    for (const k of chiavi) if (k.startsWith(cartella)) await su("foto", "readwrite", s => s.delete(k)).catch(() => {});
+    await eliminaCartella(cartella).catch(() => {});
+  }
+
   if (!conflitto) programma(500); // foto rimaste in coda dall'ultima volta
 
   return {
@@ -411,18 +426,7 @@ export async function apriArchivio(
       return r;
     },
     async elimina(x: Verbale) {
-      clearTimeout(timer);
-      await incorso;
-      attesa.delete(x.id);
-      const cartella = `${mie}${x.id}`;
-      const { data, error } = await supabase.from("sopralluoghi").delete().eq("id", x.id).eq("stato", "bozza").select("id");
-      if (error) throw errore(error);
-      if (!data?.length) throw new Error("La bozza non è stata eliminata: ricarica la pagina.");
-      fermi.add(x.id);
-      await scordaCopia(x.id);
-      const chiavi = (await su<IDBValidKey[]>("foto", "readonly", s => s.getAllKeys()).catch(() => [])) as string[];
-      for (const k of chiavi) if (k.startsWith(cartella)) await su("foto", "readwrite", s => s.delete(k)).catch(() => {});
-      await eliminaCartella(cartella).catch(() => {});
+      await eliminaBozza(x);
       quando.ricarica();
     },
     /** Blocca il testo sul server insieme ai punti aperti. Se fallisce, nulla cambia. */
@@ -463,19 +467,30 @@ export async function apriArchivio(
       await scordaCopia(x.id);
       if (attesa.size) programma(300);
     },
-    /** Riporta in bozza un verbale firmato e non ancora inviato. Le firme decadono. */
-    async riapri(x: Verbale) {
+    /** Riporta in bozza un verbale firmato e non ancora inviato. Le firme decadono. Se c'è la bozza successiva, prima la elimina. */
+    async riapri(x: Verbale, dopo?: Verbale) {
       clearTimeout(timer);
       await incorso;
       if (attesa.size) await scarica();
       clearTimeout(timer);
       if (fermi.has(x.id)) throw new Error("Il verbale è cambiato su un altro dispositivo: ricarica la pagina.");
       if (attesa.has(x.id)) throw new Error("Non riesco a salvare: controlla la rete e riprova.");
+      if (dopo) {
+        // prima di togliere la bozza controllo che il verbale si possa davvero riaprire
+        const { data: ora, error: e } = await supabase.from("sopralluoghi").select("stato, versione, invio").eq("id", x.id).maybeSingle();
+        if (e) throw errore(e);
+        if (ora?.stato !== "emesso" || ora.invio || ora.versione !== (versioni.get(x.id) ?? 1))
+          throw new Error("Il verbale è cambiato su un altro dispositivo: ricarica la pagina.");
+        await eliminaBozza(dopo);
+      }
       const { error } = await supabase.rpc("sopralluogo_riapri", { p_id: x.id, p_versione: versioni.get(x.id) ?? 1 });
       if (error) {
         // la riapertura può essere riuscita anche se la risposta non è arrivata
         const { data: ora } = await supabase.from("sopralluoghi").select("stato").eq("id", x.id).maybeSingle();
-        if (ora?.stato !== "bozza") throw errore(error);
+        if (ora?.stato !== "bozza") {
+          if (dopo) quando.ricarica(); // la bozza non c'è più: la pagina va riletta
+          throw errore(error);
+        }
       }
       fermi.add(x.id);
       await scordaCopia(x.id);

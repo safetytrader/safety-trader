@@ -536,8 +536,13 @@ export function avviaMotore(root, ctx) {
     };
   }
   const pronto = (f) => !f.manca.length;
-  // si riapre solo l’ultimo verbale e solo prima dell’invio
-  const riapribile = (v) => v.stato != "bozza" && !v.inv && S.v[S.v.length - 1] == v;
+  // si riapre solo l’ultimo verbale firmato e solo prima dell’invio; una bozza successiva mai firmata si può eliminare
+  const riapribile = (v) => {
+    const i = S.v.indexOf(v),
+      x = S.v[i + 1];
+    return v.stato != "bozza" && !v.inv && (!x || (i + 2 == S.v.length && x.stato == "bozza" && !x.riap));
+  };
+  const vuota = (v) => !v.att.length && !v.pros.length && !v.arg.length && !Object.keys(v.pa).length && !v.pscm && !v.nx.o && ![...v.part, ...v.imp].some((p) => p.p);
   const titolo = (v) => "Verbale di Coordinamento e Sopralluogo N° " + v.n;
   const stato = (v) => {
     if (v.stato == "bozza") return v.riap ? "Riaperto: da correggere e rifirmare" : "Bozza";
@@ -1005,7 +1010,8 @@ export function avviaMotore(root, ctx) {
   };
   const VI = [
     function (v) {
-      return `<h2>Dati e presenti</h2><p class="mut" style="margin-top:6px">${E(S.cn)}</p>${inp("d", v.d, "Data", 'type="date"')}<div class="two">${inp("oi", v.oi || "", "Ora di inizio", 'type="time"')}${inp("of", v.of || "", "Ora di fine", 'type="time"')}</div><div id="mt">${meteoV(v)}</div>
+      const pr = S.v[S.v.indexOf(v) - 1];
+      return `${pr && riapribile(pr) ? `<div class="manca"><b>Il verbale N° ${pr.n} non risulta inviato.</b> Puoi ancora correggerlo.<div class="act" style="margin:8px 0 0">${btn("riapri." + (S.i - 1), `Riapri il N° ${pr.n} per correggere`)}</div></div>` : ""}<h2>Dati e presenti</h2><p class="mut" style="margin-top:6px">${E(S.cn)}</p>${inp("d", v.d, "Data", 'type="date"')}<div class="two">${inp("oi", v.oi || "", "Ora di inizio", 'type="time"')}${inp("of", v.of || "", "Ora di fine", 'type="time"')}</div><div id="mt">${meteoV(v)}</div>
  <h3>Partecipanti</h3><p class="mut">Spunta chi è presente. I nomi restano in elenco per tutti i verbali.</p>${GR.map((g, k) => `<p style="margin-top:16px;font-weight:600">${g}</p>` + v.part.map((p, i) => (p.g != k ? "" : edp == p.id ? `<div class="card sel">${inp(`S.rub.${i}.n`, p.n, "Nome")}${inp(`S.rub.${i}.r`, p.r, "Ruolo e azienda")}<div class="act">${btn("fatto", "Fatto", "pieno")}${btn("delpart." + i, "Elimina dall'elenco")}</div></div>` : `<div class="riga">${chk(`part.${i}.p`, p.p, E(p.n || "Senza nome") + (p.r ? `<br><span class="mut">${E(p.r)}</span>` : ""))}<button class="mod" id="mo${p.id}" data-z="edita.${p.id}" aria-label="Modifica ${E(p.n)}">Modifica</button></div>`)).join("") + `<details><summary class="mut">Aggiungi persona</summary><div class="two"><label>Nome<input id="pn${k}"></label><label>Ruolo e azienda<input id="pr${k}" placeholder="${["es. RUP", "es. CSE, Assistente CSE", "es. Capocantiere, Impresa Rossi"][k]}"></label></div><div class="act">${btn("addpart." + k, "Aggiungi")}</div></details>`).join("")}
  <h3>Imprese presenti</h3><p class="mut">Metti solo la spunta: l\'elenco è quello delle imprese del cantiere. Se ne manca una, la aggiungi sotto.</p>${S.db.length ? `<label>Impresa affidataria<select id="aff"><option value="">Da scegliere</option>${S.db.map((d) => `<option value="${E(d.id)}" ${d.id == S.aff ? "selected" : ""}>${E(d.n)}</option>`).join("")}</select></label>` : '<p style="margin-top:10px">Nessuna impresa nel cantiere: aggiungile da SafetyTrader o qui sotto.</p>'}${v.imp.map((I, i) => (edp == I.id ? `<div class="card sel">${inp(`S.db.${i}.n`, I.n, "Nome")}<div class="act">${btn("fatto", "Fatto", "pieno")}${btn("deldb." + i, "Elimina dall'elenco")}</div></div>` : `<div class="card"><div class="hdi">${chk(`imp.${i}.p`, I.p, `<b>${E(I.n)}</b><br><span class="mut">${E(I.ru || "")}${I.man ? ", aggiunta a mano" : ""}</span>`)}${I.man ? `<button class="mod" id="mo${I.id}" data-z="edita.${I.id}" aria-label="Modifica ${E(I.n)}">Modifica</button>` : ""}</div></div>`)).join("")}
  <details><summary class="mut">Aggiungi impresa a mano</summary><label>Nome<input id="in"></label><label>Ruolo<select id="ir"><option>Subappaltatrice</option><option>Affidataria</option><option>Lavoratore autonomo</option><option>Fornitore</option></select></label><label class="chk"><input type="checkbox" id="iril"><span>Crea anche un rilievo: non risulta tra le imprese del cantiere</span></label><div class="act">${btn("addimp", "Aggiungi")}</div></details>${msg ? `<p role="status">${E(msg)}</p>` : ""}`;
@@ -2307,11 +2313,12 @@ export function avviaMotore(root, ctx) {
         });
       return false;
     },
-    riapri() {
-      const v = V(),
+    riapri(i) {
+      const v = i == null ? V() : S.v[+i],
+        dopo = S.v[S.v.indexOf(v) + 1],
         n = Object.keys(v.fi).length,
         d = $("dlg");
-      d.innerHTML = `<h3 style="margin:0">Riapro il verbale N° ${v.n}?</h3><p style="margin-top:8px">Torna in bozza con lo stesso numero: risposte, note e foto restano. ${n ? (n == 1 ? "La firma già raccolta si annulla e va rifatta" : "Le " + n + " firme già raccolte si annullano e vanno rifatte") + ", perché vale il testo corretto. " : ""}Nello storico restano la data, il testo di prima e chi aveva firmato.</p><p class="manca">Se hai già mandato il PDF a qualcuno non riaprirlo: registra l’invio e correggi con un nuovo verbale.</p><p class="rosso" id="perr" role="alert"></p><div class="act"><button class="b pieno" id="dok">Riapri</button><button class="b" id="dno">Annulla</button></div>`;
+      d.innerHTML = `<h3 style="margin:0">Riapro il verbale N° ${v.n}?</h3><p style="margin-top:8px">Torna in bozza con lo stesso numero: risposte, note e foto restano. ${n ? (n == 1 ? "La firma già raccolta si annulla e va rifatta" : "Le " + n + " firme già raccolte si annullano e vanno rifatte") + ", perché vale il testo corretto. " : ""}Nello storico restano la data, il testo di prima e chi aveva firmato.</p>${dopo ? `<p class="${vuota(dopo) ? "mut" : "rosso"}" style="margin-top:8px">${vuota(dopo) ? `La bozza N° ${dopo.n}, ancora vuota, viene eliminata: la ricrei quando serve.` : `La bozza N° ${dopo.n} contiene già dei dati e viene eliminata: risposte, note e foto di quella bozza vanno perse.`}</p>` : ""}<p class="manca">Se hai già mandato il PDF a qualcuno non riaprirlo: registra l’invio e correggi con un nuovo verbale.</p><p class="rosso" id="perr" role="alert"></p><div class="act"><button class="b pieno" id="dok">${dopo && !vuota(dopo) ? `Elimina il N° ${dopo.n} e riapri` : "Riapri"}</button><button class="b" id="dno">Annulla</button></div>`;
       d.onclose = null;
       $("dno").onclick = () => d.close();
       $("dok").onclick = async () => {
@@ -2319,7 +2326,7 @@ export function avviaMotore(root, ctx) {
         $("perr").textContent = "";
         d.oncancel = (e) => e.preventDefault();
         try {
-          await ctx.riapri(v);
+          await ctx.riapri(v, dopo);
           d.oncancel = null;
           d.close();
         } catch (e) {
