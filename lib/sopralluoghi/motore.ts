@@ -195,7 +195,7 @@ export function avviaMotore(root, ctx) {
         chi: i < 2 && in_ ? chi : "",
         c: c[i],
         v: o.v || c[i],
-        div: !!o.v && o.v != c[i],
+        div: !!o.v && !!c[i] && o.v != c[i], // diverso dai rilievi: si segnala, non blocca la firma
         m: o.m || "",
         w: perche[i] || (inc ? "Incompleto: " + inc + "." : ""),
       };
@@ -228,7 +228,6 @@ export function avviaMotore(root, ctx) {
     });
     R.forEach((r) => {
       if (!r.v) bl.push("Riepilogo da decidere: " + r.t);
-      else if (r.div && !r.m.trim()) bl.push("Riepilogo da motivare: " + r.t);
     });
     {
       const n = interf(v).filter((x) => !x.s?.e).length;
@@ -442,7 +441,7 @@ export function avviaMotore(root, ctx) {
           ["Verifica", "Esito", "Note"],
           r.t,
           r.v || "Da decidere",
-          (r.chi && !r.div ? "Riguarda: " + r.chi + "." : "") + (r.div ? "Motivazione del CSE: " + punto(r.m || "mancante") : ""),
+          (r.chi && !r.div ? "Riguarda: " + r.chi + "." : "") + (r.m.trim() ? (r.chi && !r.div ? " " : "") + "Nota del CSE: " + punto(r.m) : ""),
         ),
       ),
       tr(["Verifica", "Esito", "Note"], "Oltre al presente verbale, serve una revisione del PSC", v.psc || "Da decidere", v.pscm),
@@ -1090,7 +1089,7 @@ export function avviaMotore(root, ctx) {
     },
     function (v) {
       const c = calc(v);
-      return `<h2>Riepilogo</h2><p class="mut">Calcolato da domande, rilievi e punti aperti. Il CSE può cambiarlo, scrivendo il perché.</p>${c.R.map(
+      return `<h2>Riepilogo</h2><p class="mut">Calcolato da domande, rilievi e punti aperti. Il CSE può cambiarlo. La motivazione è facoltativa.</p>${c.R.map(
         (r, i) =>
           `<div class="rie"><div class="t"><span>${r.t}</span><b class="${(i == 0 ? r.v == "No" : /^Sì/.test(r.v)) ? "rosso" : ""}">${r.v || "Incompleto"}</b></div>${r.w ? `<p class="mut">${r.w}</p>` : ""}${sel(
             `rie.${i}.v`,
@@ -1101,7 +1100,7 @@ export function avviaMotore(root, ctx) {
               ["Sì", "Sì"],
               ["No", "No"],
             ],
-          )}${r.div ? area(`rie.${i}.m`, r.m, "Motivazione obbligatoria") : ""}</div>`,
+          )}${r.div ? `<p class="mut">Diverso da quanto risulta dai rilievi (${r.c}). Puoi firmare lo stesso.</p>` : ""}${v.rie[i].v || r.m ? area(`rie.${i}.m`, r.m, "Motivazione (facoltativa)") : ""}</div>`,
       ).join("")}
  <div class="rie">${sel("psc", v.psc, "Oltre a questo verbale, serve una revisione del PSC?", [
    ["", "Da decidere"],
