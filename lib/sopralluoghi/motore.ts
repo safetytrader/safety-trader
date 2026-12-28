@@ -536,9 +536,11 @@ export function avviaMotore(root, ctx) {
     };
   }
   const pronto = (f) => !f.manca.length;
+  // si riapre solo l’ultimo verbale e solo prima dell’invio
+  const riapribile = (v) => v.stato != "bozza" && !v.inv && S.v[S.v.length - 1] == v;
   const titolo = (v) => "Verbale di Coordinamento e Sopralluogo N° " + v.n;
   const stato = (v) => {
-    if (v.stato == "bozza") return "Bozza";
+    if (v.stato == "bozza") return v.riap ? "Riaperto: da correggere e rifirmare" : "Bozza";
     const f = firme(v),
       p = S.p.filter((p) => p.n == v.n && !p.ch).length,
       t = f.manca.length
@@ -1113,7 +1115,7 @@ export function avviaMotore(root, ctx) {
       const em = v.stato != "bozza",
         c = em ? null : calc(v),
         n = em ? 0 : c.bl.length;
-      return `<h2>Firme</h2>${em ? '<p class="mut">Il testo è bloccato. Tocca «Firma» e passa il dispositivo a chi deve firmare. Il testo è nella scheda Verbale.</p>' : n ? `<div class="manca" id="blocchi" tabindex="-1"><b>Prima di firmare (${n})</b><ul>${c.bl.map((b) => `<li>${E(b)}</li>`).join("")}</ul></div>` : '<p class="mut">Il verbale è completo. Alla prima firma il testo si blocca: una correzione si fa poi con un nuovo verbale. Per rileggerlo apri Anteprima.</p>'}
+      return `<h2>Firme</h2>${em ? '<p class="mut">Il testo è bloccato. Tocca «Firma» e passa il dispositivo a chi deve firmare. Il testo è nella scheda Verbale.</p>' : n ? `<div class="manca" id="blocchi" tabindex="-1"><b>Prima di firmare (${n})</b><ul>${c.bl.map((b) => `<li>${E(b)}</li>`).join("")}</ul></div>` : '<p class="mut">Il verbale è completo. Alla prima firma il testo si blocca. Finché non registri l’invio puoi riaprirlo per correggerlo, ma le firme vanno rifatte. Per rileggerlo apri Anteprima.</p>'}
  ${(() => {
    const f = firme(v),
      riga = (p, nota) => {
@@ -1128,14 +1130,14 @@ export function avviaMotore(root, ctx) {
   ${em ? `<h3>Invio</h3>${v.inv ? `<p>Inviato il ${it(v.inv.d)} alle ${v.inv.h} a ${E(v.inv.a)}. ${E(v.inv.c)}.</p>` : pronto(f) ? `<p class="mut">${f.imOk ? "Il verbale è firmato: puoi inviarlo." : "L’impresa non ha firmato: conserva la ricevuta dell’invio."}</p><div class="act">${btn("invia", "Invia il verbale", "pieno")}</div>` : `<p class="mut">Per inviare manca ancora: ${E(f.manca.join(", "))}.${f.imOk || f.imNo ? "" : " Se l’impresa non c’è o rifiuta, segnalo qui sopra."}</p>`}` : ""}
   ${em && f.unCoord && !f.cseFirma ? '<p class="mut">Ha firmato solo l’assistente: fai convalidare il verbale dal CSE nominato, per iscritto.</p>' : ""}${em && f.unCoord && !f.cseFirma && JSON.stringify(v.doc).includes("Lavorazione fermata") ? '<p class="manca">Il verbale contiene una sospensione e ha firmato solo l’assistente. La sospensione spetta al CSE nominato: fatti confermare per iscritto.</p>' : ""}`;
  })()}
- <div class="act">${btn("copia", "Copia il testo")}${em && S.i == S.v.length - 1 ? btn("nuovo", "Nuovo sopralluogo", "pieno") : ""}${em ? "" : btn("elimina", "Elimina bozza")}</div><p class="mut" role="status">${E(msg)}</p>`;
+ <div class="act">${btn("copia", "Copia il testo")}${em && S.i == S.v.length - 1 ? btn("nuovo", "Nuovo sopralluogo", "pieno") : ""}${riapribile(v) ? btn("riapri", "Riapri per correggere") : ""}${em || v.riap ? "" : btn("elimina", "Elimina bozza")}</div><p class="mut" role="status">${E(msg)}</p>`;
     },
     function (v) {
       const em = v.stato != "bozza",
         D = em ? v.doc : documento(v),
         n = em ? 0 : calc(v).bl.length,
         h = testaDoc(v);
-      return `<p class="mut" style="margin-top:20px">${em ? "Testo bloccato: non si modifica più." : n ? `Bozza: ${pl(n, "punto da completare", "punti da completare")} prima di firmare. L’elenco è nella scheda Firma.` : "Bozza completa: puoi firmarla nella scheda Firma."}</p><div class="act">${btn("esporta", "Esporta PDF", "pieno")}${em && v.hd ? "" : btn("testata", h.n || h.logo ? "Modifica intestazione" : "Aggiungi logo e intestazione")}${btn("copia", "Copia il testo")}</div><p class="mut" id="esito" role="status">${E(msg)}</p>${foglio(v, D)}`;
+      return `<p class="mut" style="margin-top:20px">${em ? (riapribile(v) ? "Testo bloccato dalla firma. Finché non registri l’invio puoi riaprirlo per correggerlo." : "Testo bloccato: non si modifica più.") : n ? `Bozza: ${pl(n, "punto da completare", "punti da completare")} prima di firmare. L’elenco è nella scheda Firma.` : "Bozza completa: puoi firmarla nella scheda Firma."}</p><div class="act">${btn("esporta", "Esporta PDF", "pieno")}${riapribile(v) ? btn("riapri", "Riapri per correggere") : ""}${em && v.hd ? "" : btn("testata", h.n || h.logo ? "Modifica intestazione" : "Aggiungi logo e intestazione")}${btn("copia", "Copia il testo")}</div><p class="mut" id="esito" role="status">${E(msg)}</p>${foglio(v, D)}`;
     },
   ];
   // ---- firma con il dito: tratti salvati come punti su un foglio 600x300, sempre nitidi
@@ -2250,7 +2252,7 @@ export function avviaMotore(root, ctx) {
         return false;
       }
       const d = $("dlg");
-      d.innerHTML = `<h3 style="margin:0">Blocco il testo e firmo?</h3><p style="margin-top:8px">Da questo momento il verbale non si modifica più. Rilievi e punti da vedere passano al prossimo sopralluogo.</p><p class="rosso" id="perr" role="alert"></p><div class="act"><button class="b pieno" id="dok">Blocca e firma</button><button class="b" id="dno">Torna al verbale</button></div>`;
+      d.innerHTML = `<h3 style="margin:0">Blocco il testo e firmo?</h3><p style="margin-top:8px">Per correggerlo dovrai riaprirlo e rifare le firme; dopo l’invio non si riapre più. Rilievi e punti da vedere passano al prossimo sopralluogo.</p><p class="rosso" id="perr" role="alert"></p><div class="act"><button class="b pieno" id="dok">Blocca e firma</button><button class="b" id="dno">Torna al verbale</button></div>`;
       d.onclose = null;
       $("dno").onclick = () => d.close();
       $("dok").onclick = async () => {
@@ -2303,6 +2305,30 @@ export function avviaMotore(root, ctx) {
           msg = e.message;
           mostra();
         });
+      return false;
+    },
+    riapri() {
+      const v = V(),
+        n = Object.keys(v.fi).length,
+        d = $("dlg");
+      d.innerHTML = `<h3 style="margin:0">Riapro il verbale N° ${v.n}?</h3><p style="margin-top:8px">Torna in bozza con lo stesso numero: risposte, note e foto restano. ${n ? (n == 1 ? "La firma già raccolta si annulla e va rifatta" : "Le " + n + " firme già raccolte si annullano e vanno rifatte") + ", perché vale il testo corretto. " : ""}Nello storico restano la data, il testo di prima e chi aveva firmato.</p><p class="manca">Se hai già mandato il PDF a qualcuno non riaprirlo: registra l’invio e correggi con un nuovo verbale.</p><p class="rosso" id="perr" role="alert"></p><div class="act"><button class="b pieno" id="dok">Riapri</button><button class="b" id="dno">Annulla</button></div>`;
+      d.onclose = null;
+      $("dno").onclick = () => d.close();
+      $("dok").onclick = async () => {
+        $("dok").disabled = $("dno").disabled = true;
+        $("perr").textContent = "";
+        d.oncancel = (e) => e.preventDefault();
+        try {
+          await ctx.riapri(v);
+          d.oncancel = null;
+          d.close();
+        } catch (e) {
+          d.oncancel = null;
+          $("perr").textContent = e.message;
+          $("dok").disabled = $("dno").disabled = false;
+        }
+      };
+      d.showModal();
       return false;
     },
     elimina() {

@@ -95,6 +95,7 @@ type Riga = {
   mancata_firma: unknown;
   invio: unknown;
   versione: number;
+  riaperture?: number;
 };
 /** Riunione proposta a sette giorni dal sopralluogo. */
 function traSetteGiorni(d: string) {
@@ -108,11 +109,12 @@ function daRiga(r: Riga): Verbale {
   if (r.stato === "emesso") Object.assign(v, { doc: r.documento, hd: r.intestazione ?? {} });
   if (r.mancata_firma) v.im = r.mancata_firma;
   if (r.invio) v.inv = r.invio;
+  if (r.riaperture) v.riap = r.riaperture;
   return v;
 }
 function bozzaDi(v: Verbale): Json {
   const b: Json = { ...v };
-  for (const k of ["id", "n", "d", "stato", "doc", "hd", "fi", "im", "inv"]) delete b[k];
+  for (const k of ["id", "n", "d", "stato", "doc", "hd", "fi", "im", "inv", "riap"]) delete b[k];
   return b;
 }
 /** Solo i campi che in quello stato possono cambiare. */
@@ -212,7 +214,8 @@ export async function apriArchivio(
     if (!c) continue;
     if (testo(c.dati) === testo(campi(v[k]))) void scordaCopia(r.id);
     else if (c.versione === r.versione && ("bozza" in c.dati) === (r.stato === "bozza")) v[k] = daRiga({ ...r, ...c.dati } as Riga);
-    else if ("bozza" in c.dati && r.stato !== "bozza") void scordaCopia(r.id);
+    // emesso o riaperto altrove: le modifiche o le firme rimaste qui valgono per il testo di prima
+    else if (("bozza" in c.dati) !== (r.stato === "bozza")) void scordaCopia(r.id);
     else conflitto = c;
   }
   v.filter(x => x.stato === "bozza").forEach(x => rinomina(x, elenco));
@@ -459,6 +462,24 @@ export async function apriArchivio(
       salvati.set(x.id, testo(campi(x)));
       await scordaCopia(x.id);
       if (attesa.size) programma(300);
+    },
+    /** Riporta in bozza un verbale firmato e non ancora inviato. Le firme decadono. */
+    async riapri(x: Verbale) {
+      clearTimeout(timer);
+      await incorso;
+      if (attesa.size) await scarica();
+      clearTimeout(timer);
+      if (fermi.has(x.id)) throw new Error("Il verbale è cambiato su un altro dispositivo: ricarica la pagina.");
+      if (attesa.has(x.id)) throw new Error("Non riesco a salvare: controlla la rete e riprova.");
+      const { error } = await supabase.rpc("sopralluogo_riapri", { p_id: x.id, p_versione: versioni.get(x.id) ?? 1 });
+      if (error) {
+        // la riapertura può essere riuscita anche se la risposta non è arrivata
+        const { data: ora } = await supabase.from("sopralluoghi").select("stato").eq("id", x.id).maybeSingle();
+        if (ora?.stato !== "bozza") throw errore(error);
+      }
+      fermi.add(x.id);
+      await scordaCopia(x.id);
+      quando.ricarica();
     },
     async chiudi() {
       chiuso = true;
