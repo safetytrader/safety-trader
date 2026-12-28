@@ -24,6 +24,7 @@ import { ExportMenu } from "@/components/export/ExportMenu";
 import { DashboardPage } from "@/components/pages/DashboardPage";
 import { CantierePage } from "@/components/pages/CantierePage";
 import { ImpresaPage } from "@/components/pages/ImpresaPage";
+import { SopralluoghiPage } from "@/components/pages/SopralluoghiPage";
 import { emptyMaestranza, MaestranzaFormFields } from "@/components/impresa/MaestranzeTab";
 
 // ── MAIN APP ──────────────────────────────────────────────────────────────────
@@ -296,6 +297,21 @@ export default function App() {
           setActiveTab={setActiveTab}
         />
       </>
+    );
+  }
+
+  // ══ SOPRALLUOGHI ══════════════════════════════════════════════════════════
+  if (page === "sopralluoghi" && activeCantiere) {
+    const c = getCantiere(activeCantiere);
+    if (!c) return null;
+    return (
+      <SopralluoghiPage
+        c={c}
+        user={headerUser}
+        authUser={authUser}
+        onLogout={authUser ? handleLogout : null}
+        setPage={setPage}
+      />
     );
   }
 

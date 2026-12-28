@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { supabase } from "@/lib/supabaseClient";
+import { eliminaFotoCantiere } from "@/lib/sopralluoghi/archivio";
 
 function rowToImpresaApp(row) {
   return {
@@ -938,6 +939,7 @@ export async function deleteCantiere(cantiereId) {
     console.error("Errore eliminazione cantiere:", error.message);
     throw new Error(error.message);
   }
+  await eliminaFotoCantiere(user.id, cantiereId).catch(() => {});
 }
 
 export async function getCantieri() {

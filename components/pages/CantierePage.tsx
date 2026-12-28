@@ -10,6 +10,7 @@ import { calcStatus } from "@/lib/utils";
 import { createImpresa, updateImpresaDb, deleteImpresaDb } from "@/lib/db";
 import { mkImpresa } from "@/lib/utils";
 import { PscPanel } from "@/components/cantiere/PscPanel";
+import { SopralluoghiPanel } from "@/components/sopralluoghi/SopralluoghiPanel";
 
 const EMPTY_IMPRESA_FORM = { nome: "", attivita: "" };
 
@@ -279,6 +280,8 @@ export function CantierePage({
               + Nuova impresa
             </button>
           </section>
+
+          <SopralluoghiPanel cantiereId={c.id} onApri={() => setPage("sopralluoghi")} />
 
           <PscPanel cantiereId={c.id} />
 

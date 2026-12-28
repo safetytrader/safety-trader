@@ -390,7 +390,7 @@ export function DashboardPage({
       <ConfirmDialog
         open={!!deleteCantiereTarget}
         title="Eliminare il cantiere?"
-        message="L'eliminazione rimuoverà il cantiere, le imprese collegate, i dati documentali e i file associati. L'operazione non può essere annullata."
+        message="L'eliminazione rimuoverà il cantiere, le imprese collegate, i dati documentali, i verbali di sopralluogo (anche firmati) e i file associati. L'operazione non può essere annullata."
         confirmLabel="Elimina cantiere"
         cancelLabel="Annulla"
         variant="danger"
