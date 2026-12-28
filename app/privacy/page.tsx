@@ -95,7 +95,7 @@ export default function PrivacyPage() {
                   <div className="privacy-body">
                     <p>
                       <strong>Safety Trader</strong> — piattaforma di supporto alla gestione
-                      documentale della sicurezza nei cantieri (D.Lgs. 81/2008).
+                      della sicurezza nei cantieri (D.Lgs. 81/2008).
                     </p>
                     <p>
                       <strong>Gestore:</strong> {gestore}
@@ -116,9 +116,10 @@ export default function PrivacyPage() {
                 <section className="privacy-section">
                   <h2 className="privacy-section-title">Finalità della piattaforma</h2>
                   <p className="privacy-body">
-                    Safety Trader è uno strumento digitale di supporto alla gestione documentale
-                    della sicurezza nei cantieri. La piattaforma consente di organizzare cantieri,
-                    imprese, checklist documentali, allegati, maestranze, scadenze e report.
+                    Safety Trader è uno strumento digitale di supporto alla gestione della
+                    sicurezza nei cantieri. La piattaforma consente di organizzare cantieri,
+                    imprese, checklist documentali, allegati, maestranze, scadenze,
+                    report, sopralluoghi e verbali di coordinamento.
                   </p>
                 </section>
 
@@ -130,6 +131,10 @@ export default function PrivacyPage() {
                     <li>Dati di imprese.</li>
                     <li>Dati documentali.</li>
                     <li>Dati relativi a maestranze.</li>
+                    <li>
+                      Dati dei sopralluoghi: persone presenti, rilievi, foto con data e coordinate, firme e
+                      verbali.
+                    </li>
                     <li>File caricati dall&apos;utente.</li>
                   </ul>
                 </section>
@@ -138,11 +143,12 @@ export default function PrivacyPage() {
                   <h2 className="privacy-section-title">Finalità del trattamento</h2>
                   <ul className="privacy-list">
                     <li>Autenticazione utenti.</li>
-                    <li>Gestione documentale.</li>
+                    <li>Gestione della sicurezza e dei documenti di cantiere.</li>
+                    <li>Sopralluoghi e verbali di coordinamento.</li>
                     <li>Archiviazione file.</li>
                     <li>Generazione report.</li>
                     <li>Controllo operativo delle scadenze.</li>
-                    <li>Miglioramento dell&apos;organizzazione documentale.</li>
+                    <li>Miglioramento dell&apos;organizzazione del lavoro.</li>
                   </ul>
                 </section>
 
@@ -166,7 +172,7 @@ export default function PrivacyPage() {
                 <section className="privacy-section">
                   <h2 className="privacy-section-title">Limiti dello strumento</h2>
                   <p className="privacy-body privacy-body-emphasis">
-                    Safety Trader costituisce uno strumento di supporto operativo e documentale. Non
+                    Safety Trader costituisce uno strumento di supporto alla gestione della sicurezza. Non
                     sostituisce le valutazioni professionali, le verifiche normative, gli obblighi
                     del Datore di Lavoro, del Committente, del Responsabile dei Lavori, del CSP, del
                     CSE, dell&apos;RSPP o degli altri soggetti previsti dalla normativa applicabile.
@@ -179,7 +185,7 @@ export default function PrivacyPage() {
                     I documenti caricati sono gestiti dall&apos;utente e associati ai
                     cantieri/imprese di riferimento. L&apos;utente deve evitare il caricamento di
                     dati non pertinenti, eccedenti o non necessari rispetto alle finalità di gestione
-                    documentale.
+                    della sicurezza.
                   </p>
                 </section>
 

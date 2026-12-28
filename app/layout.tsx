@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Safety Trader D.Lgs. 81/2008",
-  description: "Piattaforma per gestione documentale sicurezza cantieri",
+  description: "Piattaforma per la gestione della sicurezza nei cantieri: documenti, POS, maestranze, sopralluoghi e verbali di coordinamento",
   icons: {
     icon: "/favicon.svg",
   },
@@ -27,7 +27,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="it"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>

@@ -70,21 +70,21 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="eyebrow">Controllo documentale Sicurezza sul Lavoro</div>
+            <div className="eyebrow">Gestione della sicurezza nei cantieri</div>
 
-            <h1>Gestisci documenti, scadenze e imprese in un unico spazio.</h1>
+            <h1>La sicurezza dei cantieri in un unico spazio.</h1>
 
             <p className="lead">
-              Piattaforma per la gestione documentale della sicurezza nei cantieri:
-              cantieri, imprese, checklist, allegati, maestranze e documenti sempre sotto
-              controllo.
+              La piattaforma per gestire la sicurezza nei cantieri: verifica dei
+              documenti e dei POS, maestranze, sopralluoghi e verbali di
+              coordinamento.
             </p>
 
             <div className="feature-list">
               <div className="feature-card">
                 <span>01</span>
                 <div>
-                  <strong>Gestione cantieri e imprese</strong>
+                  <strong>Cantieri e imprese</strong>
                   <p>Organizza cantieri, imprese coinvolte e ruoli operativi.</p>
                 </div>
               </div>
@@ -92,23 +92,31 @@ export default function LoginPage() {
               <div className="feature-card">
                 <span>02</span>
                 <div>
-                  <strong>Check-list documentale e allegati</strong>
-                  <p>Monitora documenti aziendali, scadenze e completezza.</p>
+                  <strong>Documenti e verifica dei POS</strong>
+                  <p>Controlla allegati, completezza e POS, anche rispetto al PSC.</p>
                 </div>
               </div>
 
               <div className="feature-card">
                 <span>03</span>
                 <div>
-                  <strong>Maestranze, scadenze e documenti</strong>
+                  <strong>Maestranze e scadenze</strong>
                   <p>Tieni sotto controllo idoneità, formazione e abilitazioni.</p>
+                </div>
+              </div>
+
+              <div className="feature-card">
+                <span>04</span>
+                <div>
+                  <strong>Sopralluoghi e verbali</strong>
+                  <p>Domande per lavorazione, foto, rilievi, firme e PDF.</p>
                 </div>
               </div>
             </div>
 
             <p className="legal-note">
-              Safety Trader è uno strumento di supporto operativo e
-              documentale. Non sostituisce valutazioni professionali, verifiche
+              Safety Trader è uno strumento di supporto alla gestione della
+              sicurezza. Non sostituisce valutazioni professionali, verifiche
               normative o responsabilità previste dal D.Lgs. 81/2008.
             </p>
           </div>
@@ -119,7 +127,7 @@ export default function LoginPage() {
 
               <h2>Accedi al tuo account</h2>
               <p className="auth-subtitle">
-                Inserisci le credenziali per continuare nella tua area documentale.
+                Inserisci le credenziali per continuare nella tua area di lavoro.
               </p>
 
               {message && (
@@ -350,6 +358,7 @@ export default function LoginPage() {
           margin-top: 18px;
           flex: 1;
           min-height: 0;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
         .feature-card {

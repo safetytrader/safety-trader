@@ -254,11 +254,11 @@ export function DashboardPage({
           <section className="dash-hero">
             <div className="dash-hero-main">
               <span className="dash-badge">
-                Controllo documentale Sicurezza sul Lavoro
+                Gestione della sicurezza nei cantieri
               </span>
               <h1 className="dash-hero-title">Dashboard cantieri</h1>
               <p className="dash-hero-text">
-                Gestisci cantieri, imprese, documenti e scadenze operative.
+                Imprese, documenti, maestranze, scadenze e sopralluoghi dei tuoi cantieri.
               </p>
             </div>
             <button

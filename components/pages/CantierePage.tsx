@@ -269,7 +269,7 @@ export function CantierePage({
                 </span>
               </div>
               <p className="cantiere-hero-text">
-                Gestione Impresa, Documenti e scadenze operative del Cantiere.
+                Imprese, documenti, sopralluoghi e scadenze del cantiere.
               </p>
             </div>
             <button
@@ -302,7 +302,7 @@ export function CantierePage({
               <div className="cantiere-empty-mark">+</div>
               <h2 className="cantiere-empty-title">Nessuna impresa presente</h2>
               <p className="cantiere-empty-text">
-                Aggiungi la prima impresa per iniziare la verifica documentale.
+                Aggiungi la prima impresa per verificarne documenti, POS e maestranze.
               </p>
               <button
                 type="button"
