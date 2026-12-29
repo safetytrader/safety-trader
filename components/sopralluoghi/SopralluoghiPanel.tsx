@@ -79,7 +79,7 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
       {!righe && !errore ? <p className="sop-vuoto">Caricamento…</p> : null}
       {righe && !righe.length ? (
         <p className="sop-vuoto">
-          Nessun verbale. Dal primo sopralluogo troverai qui l&apos;elenco con lavorazioni, rilievi, firme e stato.
+          Nessun verbale. Dal primo sopralluogo troverai qui l&apos;elenco con imprese, rilievi, firme e stato.
         </p>
       ) : null}
       {righe?.length ? (
@@ -87,9 +87,6 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
           <thead>
             <tr>
               <th scope="col">Verbale</th>
-              <th scope="col" className="sop-larga">
-                Lavorazioni
-              </th>
               <th scope="col">Imprese presenti</th>
               <th scope="col">Rilievi</th>
               <th scope="col">Firme</th>
@@ -110,25 +107,6 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
                       {giorno(r.data)}
                       {r.ora ? <span className="sop-ora">ore {r.ora}</span> : null}
                     </span>
-                  </td>
-                  <td data-l="Lavorazioni">
-                    <div>
-                      {r.lavorazioni.length ? (
-                        <>
-                          {r.lavorazioni.slice(0, 3).map((l, i) => (
-                            <span key={i} className="sop-lav">
-                              {l.testo}
-                              {l.zona ? <span className="sop-nota">{l.zona}</span> : null}
-                            </span>
-                          ))}
-                          {r.lavorazioni.length > 3 ? (
-                            <span className="sop-nota">e {conta(r.lavorazioni.length - 3, "altra", "altre")}</span>
-                          ) : null}
-                        </>
-                      ) : (
-                        <span className="sop-nota">Da inserire</span>
-                      )}
-                    </div>
                   </td>
                   <td data-l="Imprese presenti">
                     <div>{r.imprese.length ? r.imprese.join(", ") : <span className="sop-nota">Nessuna indicata</span>}</div>
@@ -283,9 +261,6 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
         .sop-tab tbody tr:hover {
           background: #f8fafc;
         }
-        .sop-larga {
-          width: 28%;
-        }
         .sop-num {
           white-space: nowrap;
         }
@@ -299,12 +274,6 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
         }
         .sop-ora {
           display: block;
-        }
-        .sop-lav {
-          display: block;
-        }
-        .sop-lav + .sop-lav {
-          margin-top: 6px;
         }
         .sop-rosso {
           color: #b91c1c;

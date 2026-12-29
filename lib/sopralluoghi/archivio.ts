@@ -147,7 +147,6 @@ export type RigaElenco = {
   numero: number;
   data: string;
   ora: string;
-  lavorazioni: { testo: string; zona: string }[];
   imprese: string[];
   rilievi: number;
   aperti: number;
@@ -189,7 +188,6 @@ export async function elencoSopralluoghi(cantiereId: string | number): Promise<R
       numero: r.numero,
       data: r.data,
       ora: v.oi ?? "",
-      lavorazioni: v.att.map(a => ({ testo: a.t?.trim() || "Senza descrizione", zona: a.z?.trim() ?? "" })),
       imprese: v.imp.filter(i => i.p).map(i => i.n),
       rilievi:
         v.att.reduce((n, a) => n + quantiNo(a as never), 0) +
