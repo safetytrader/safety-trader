@@ -3,6 +3,8 @@
 // Verbale di coordinamento e sopralluogo: schermate, regole, firme e PDF.
 // Disegna dentro lo ShadowRoot ricevuto. Non conosce Supabase: dati, foto, meteo ed emissione passano da `ctx` (archivio.ts).
 import { L, CC, gruppi, REG } from "./lavorazioni";
+import { att } from "./riconosci";
+import { eAss, eCse, firme } from "./firme";
 
 export const TELAIO = `<header><div class="w"><div class="hd"><div><h1 id="tit"></h1><p class="mut"><span id="sta"></span> · <span id="salv" role="status"></span></p></div><select id="scelta" aria-label="Scegli il verbale"></select></div><div class="tabs" id="tabs"></div></div></header>
 <main class="w" id="m"></main>
@@ -71,13 +73,6 @@ export function avviaMotore(root, ctx) {
     piu = new Set();
   const V = () => S.v[S.i],
     salva = () => ctx.salva(S, V(), W.st);
-  // riconoscimento per singola attività
-  const vede = (l, A) => {
-    const t = A.t.toLowerCase();
-    if (l.id == "ge") return !!t.trim() && !L.some((x) => x.id != "ge" && (A.on[x.id] || vede(x, A))) && !gruppi(A).length;
-    return l.k.test(t) && (!l.and || l.and.test(t)) && (!l.not || !l.not.test(t));
-  };
-  const att = (l, A) => A.on[l.id] ?? vede(l, A);
   // stessa domanda in due lavorazioni selezionate insieme: resta la più specifica (a sinistra), salvo risposta già data
   const DUP =
     "ktn0:sc0,tr0 tr0:sc0 ktn2:sc3 ktn3:sc1 ktn5:tr5 ksb0:sc0 ksb1:sc1,sc2 sc5:tr2 kpz0:tr4 kae0:am0 kae4:am4 kae5:am5 ksd0:af0 ksd3:af1 ksd2:st4 kso1:st3 ca3:kfo2 kcb1:ie1 kqu0:ie0 kid1:ii2 kid0:kai4 kdm0:de0 kst0:de2 kst3:de4 pm7:psm5 kpl1:qu4 kpl0:qu3 gu4:fv0 kft1:gu4,fv0 kft0:co20 kfa1:kos0 kfa2:kos1 kfa4:kos3,sr3 kpm0:sr2 kpm4:sr4 kma3:ksp3 kmx3:sl1 kai0:pc1 kpt2:ta2"
@@ -495,46 +490,6 @@ export function avviaMotore(root, ctx) {
   const testaDoc = (v) => v.hd || { ...(W.st || {}) };
   // Firme: i nomi sono quelli dei presenti. Obbligatorie: CSE e assistente, se presenti, e una firma per l'impresa.
   // Se l'impresa è assente o rifiuta, basta la firma di CSE o assistente e il verbale si invia.
-  const eAss = (p) => p.g == 1 && /assist/i.test(p.r) && /\bcse\b|coordinat|sicurezza/i.test(p.r),
-    eCse = (p) => p.g == 1 && !/assist/i.test(p.r) && /\bcse\b|coordinat\w*[^,]*esec/i.test(p.r);
-  function firme(v) {
-    const pr = v.part.filter((p) => p.p && p.n).map((p, i) => ({ ...p, id: p.id || "p" + i })),
-      fi = v.fi,
-      ok = (p) => !!(fi[p.id]?.s || fi[p.id]?.inv);
-    const ext = Object.entries(fi)
-      .filter(([k, f]) => !pr.some((p) => p.id == k) && (f.s || f.inv))
-      .map(([k, f]) => ({
-        id: k,
-        n: f.n,
-        r: f.q || ["Impresa appaltatrice", "Committente", "Direttore dei Lavori", "CSE o suo assistente"][k] || "",
-        g: f.g ?? { 0: 2, 1: 0, 2: 1, 3: 1 }[k] ?? 2,
-        c: k == "3",
-      }));
-    const cse = pr.filter(eCse),
-      ass = pr.filter(eAss),
-      x3 = ext.filter((e) => e.c || (e.g == 1 && /cse/i.test(e.r))),
-      im = [...pr.filter((p) => p.g == 2), ...ext.filter((e) => e.g == 2)],
-      alt = [...pr.filter((p) => p.g != 2 && !eCse(p) && !eAss(p)), ...ext.filter((e) => e.g != 2 && !x3.includes(e))];
-    const imOk = im.some(ok),
-      imNo = !im.length ? { t: "assente" } : v.im,
-      coord = [...cse, ...ass, ...x3],
-      m = [];
-    if (!coord.length) m.push("CSE o assistente");
-    cse.forEach((p) => ok(p) || m.push(p.n));
-    if (ass.length && !ass.some(ok)) m.push(ass.map((p) => p.n).join(" o "));
-    if (!imOk && !imNo) m.push("impresa");
-    return {
-      coord,
-      im,
-      alt,
-      imOk,
-      imNo: imOk ? null : imNo,
-      manca: m,
-      ok,
-      unCoord: coord.some(ok),
-      cseFirma: [...cse, ...x3.filter((e) => !/assist/i.test(e.r))].some(ok),
-    };
-  }
   const pronto = (f) => !f.manca.length;
   // si riapre solo l’ultimo verbale firmato e solo prima dell’invio; una bozza successiva mai firmata si può eliminare
   const riapribile = (v) => {
@@ -2555,7 +2510,8 @@ export function avviaMotore(root, ctx) {
   $("tabs").addEventListener("click", alMostra);
   $("ava").addEventListener("click", alMostra);
   azzera();
-  if (V().stato != "bozza") S.tab = 5;
+  if (V().stato != "bozza") S.tab = pronto(firme(V())) && V().inv ? 6 : 5;
+  alMostra();
   mostra(1);
   return {
     chiudi() {

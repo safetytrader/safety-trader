@@ -79,6 +79,7 @@ export default function App() {
   const router = useRouter();
   const [users, setUsers] = useState([]);
   const [page, setPage] = useState("dashboard");
+  const [verbaleId, setVerbaleId] = useState(null);
   const [cantieri, setCantieri] = useState([]);
   const [authUser, setAuthUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
@@ -289,6 +290,10 @@ export default function App() {
           authUser={authUser}
           onLogout={authUser ? handleLogout : null}
           setPage={setPage}
+          apriSopralluogo={id => {
+            setVerbaleId(id ?? null);
+            setPage("sopralluoghi");
+          }}
           newImpresa={newImpresa}
           setNewImpresa={setNewImpresa}
           showNewImpresa={showNewImpresa}
@@ -307,6 +312,7 @@ export default function App() {
     return (
       <SopralluoghiPage
         c={c}
+        verbaleId={verbaleId}
         user={headerUser}
         authUser={authUser}
         onLogout={authUser ? handleLogout : null}

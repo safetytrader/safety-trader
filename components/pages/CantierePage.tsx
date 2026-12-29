@@ -95,6 +95,7 @@ export function CantierePage({
   authUser,
   onLogout,
   setPage,
+  apriSopralluogo,
   newImpresa,
   setNewImpresa,
   showNewImpresa,
@@ -281,7 +282,7 @@ export function CantierePage({
             </button>
           </section>
 
-          <SopralluoghiPanel cantiereId={c.id} onApri={() => setPage("sopralluoghi")} />
+          <SopralluoghiPanel cantiereId={c.id} onApri={apriSopralluogo} />
 
           <PscPanel cantiereId={c.id} />
 

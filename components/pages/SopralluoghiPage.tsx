@@ -13,15 +13,17 @@ const TESTO: Record<Salvataggio, string> = {
 
 type Props = {
   c: CantiereApp;
+  verbaleId?: string | null;
   user: unknown;
   authUser: { id: string };
   onLogout: (() => void) | null;
   setPage: (p: string) => void;
 };
 
-export function SopralluoghiPage({ c, user, authUser, onLogout, setPage }: Props) {
+export function SopralluoghiPage({ c, verbaleId, user, authUser, onLogout, setPage }: Props) {
   const posto = useRef<HTMLDivElement | null>(null);
   const cantiere = useRef(c);
+  const daAprire = useRef(verbaleId); // il verbale scelto nell'elenco; dopo una ricarica si torna all'ultimo
   const [giro, setGiro] = useState(0);
   const [fase, setFase] = useState<"carico" | "primo" | "pronto" | "conflitto" | "errore">("carico");
   const [errore, setErrore] = useState("");
@@ -62,12 +64,15 @@ export function SopralluoghiPage({ c, user, authUser, onLogout, setPage }: Props
         archivio.current = a;
         if (a.conflitto) return setFase("conflitto");
         if (!a.stato.v.length) return setFase("primo");
+        const scelto = a.stato.v.findIndex(x => x.id === daAprire.current);
+        if (scelto >= 0) a.stato.i = scelto;
         const ospite = document.createElement("div");
         dove.replaceChildren(ospite);
         radice = ospite.attachShadow({ mode: "open" });
         radice.innerHTML = `<style>${STILE}</style><div class="corpo">${TELAIO}</div>`;
         radice.getElementById("salv")!.textContent = TESTO.salvato;
         motore = avviaMotore(radice, a);
+        daAprire.current = null;
         setFase("pronto");
       } catch (e) {
         if (!vivo) return;

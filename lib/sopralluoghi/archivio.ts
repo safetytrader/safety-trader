@@ -142,19 +142,65 @@ function rinomina(v: Verbale, elenco: ImpresaElenco[]) {
   cambia(v.pros);
 }
 
-export async function contaSopralluoghi(cantiereId: string | number) {
-  const { data, error } = await supabase
-    .from("sopralluoghi")
-    .select("numero, data, stato")
-    .eq("cantiere_id", cantiereId)
-    .order("numero", { ascending: false });
-  if (error) throw errore(error);
-  const { count } = await supabase
-    .from("sopralluogo_punti")
-    .select("codice", { count: "exact", head: true })
-    .eq("cantiere_id", cantiereId)
-    .is("chiuso_nel_numero", null);
-  return { verbali: data ?? [], punti: count ?? 0 };
+export type RigaElenco = {
+  id: string;
+  numero: number;
+  data: string;
+  orario: string;
+  lavorazioni: { testo: string; zona: string }[];
+  imprese: string[];
+  rilievi: number;
+  aperti: number;
+  gravi: number;
+  scaduti: number;
+  firmati: string[];
+  mancano: string[];
+  stato: "bozza" | "riaperto" | "firme" | "inviare" | "inviato";
+};
+type AttivitaV = { t?: string; z?: string; a?: Record<string, string> };
+
+/** Righe dell'elenco nella pagina del cantiere, dal verbale più recente. */
+export async function elencoSopralluoghi(cantiereId: string | number): Promise<RigaElenco[]> {
+  const [verbali, punti] = await Promise.all([
+    supabase
+      .from("sopralluoghi")
+      .select("id, numero, data, stato, bozza, firme, mancata_firma, invio, riaperture")
+      .eq("cantiere_id", cantiereId)
+      .order("numero", { ascending: false }),
+    supabase.from("sopralluogo_punti").select("sopralluogo_id, dati").eq("cantiere_id", cantiereId).is("chiuso_nel_numero", null),
+  ]);
+  const err = verbali.error || punti.error;
+  if (err) throw errore(err);
+  const righe = (verbali.data ?? []) as unknown as Riga[];
+  const conNo = righe.some(r => ((r.bozza.att ?? []) as AttivitaV[]).some(a => Object.values(a.a ?? {}).includes("n")));
+  const [{ firme }, quantiNo] = await Promise.all([
+    import("./firme"),
+    conNo ? import("./riconosci").then(m => m.quantiNo) : Promise.resolve(() => 0),
+  ]);
+  const o = new Date();
+  const oggi = `${o.getFullYear()}-${String(o.getMonth() + 1).padStart(2, "0")}-${String(o.getDate()).padStart(2, "0")}`;
+  return righe.map(r => {
+    const v = daRiga(r) as Verbale & { oi?: string; of?: string; att: AttivitaV[]; arg: { tipo?: string }[]; imp: { n: string; p?: boolean }[] };
+    const miei = (punti.data ?? []).filter(p => p.sopralluogo_id === r.id).map(p => p.dati as { g?: number; s?: string; tipo?: string });
+    const f = firme(v) as { manca: string[]; ok: (p: unknown) => boolean; coord: { n: string }[]; im: { n: string }[]; alt: { n: string }[] };
+    return {
+      id: r.id,
+      numero: r.numero,
+      data: r.data,
+      orario: v.oi ? v.oi + (v.of ? ` - ${v.of}` : "") : "",
+      lavorazioni: v.att.map(a => ({ testo: a.t?.trim() || "Senza descrizione", zona: a.z?.trim() ?? "" })),
+      imprese: v.imp.filter(i => i.p).map(i => i.n),
+      rilievi:
+        v.att.reduce((n, a) => n + quantiNo(a as never), 0) +
+        v.arg.filter(a => a.tipo === "Rilievo" || a.tipo === "Richiesta documenti").length,
+      aperti: miei.length,
+      gravi: miei.filter(p => (p.g ?? 0) >= 3).length,
+      scaduti: miei.filter(p => p.s && p.s < oggi).length,
+      firmati: r.stato === "bozza" ? [] : [...f.coord, ...f.im, ...f.alt].filter(f.ok).map(p => p.n),
+      mancano: r.stato === "bozza" ? [] : f.manca,
+      stato: r.stato === "bozza" ? (r.riaperture ? "riaperto" : "bozza") : r.invio ? "inviato" : f.manca.length ? "firme" : "inviare",
+    };
+  });
 }
 
 export async function creaSopralluogo(cantiereId: string | number, numero?: number) {
