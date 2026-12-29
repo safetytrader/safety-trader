@@ -146,7 +146,7 @@ export type RigaElenco = {
   id: string;
   numero: number;
   data: string;
-  orario: string;
+  ora: string;
   lavorazioni: { testo: string; zona: string }[];
   imprese: string[];
   rilievi: number;
@@ -155,7 +155,8 @@ export type RigaElenco = {
   scaduti: number;
   firmati: string[];
   mancano: string[];
-  stato: "bozza" | "riaperto" | "firme" | "inviare" | "inviato";
+  stato: "bozza" | "riaperto" | "firme" | "inviare" | "aperti" | "chiuso";
+  inviato: boolean;
 };
 type AttivitaV = { t?: string; z?: string; a?: Record<string, string> };
 
@@ -180,14 +181,14 @@ export async function elencoSopralluoghi(cantiereId: string | number): Promise<R
   const o = new Date();
   const oggi = `${o.getFullYear()}-${String(o.getMonth() + 1).padStart(2, "0")}-${String(o.getDate()).padStart(2, "0")}`;
   return righe.map(r => {
-    const v = daRiga(r) as Verbale & { oi?: string; of?: string; att: AttivitaV[]; arg: { tipo?: string }[]; imp: { n: string; p?: boolean }[] };
+    const v = daRiga(r) as Verbale & { oi?: string; att: AttivitaV[]; arg: { tipo?: string }[]; imp: { n: string; p?: boolean }[] };
     const miei = (punti.data ?? []).filter(p => p.sopralluogo_id === r.id).map(p => p.dati as { g?: number; s?: string; tipo?: string });
-    const f = firme(v) as { manca: string[]; ok: (p: unknown) => boolean; coord: { n: string }[]; im: { n: string }[]; alt: { n: string }[] };
+    const f = firme(v) as { manca: string[]; imOk: boolean; ok: (p: unknown) => boolean; coord: { n: string }[]; im: { n: string }[]; alt: { n: string }[] };
     return {
       id: r.id,
       numero: r.numero,
       data: r.data,
-      orario: v.oi ? v.oi + (v.of ? ` - ${v.of}` : "") : "",
+      ora: v.oi ?? "",
       lavorazioni: v.att.map(a => ({ testo: a.t?.trim() || "Senza descrizione", zona: a.z?.trim() ?? "" })),
       imprese: v.imp.filter(i => i.p).map(i => i.n),
       rilievi:
@@ -198,7 +199,20 @@ export async function elencoSopralluoghi(cantiereId: string | number): Promise<R
       scaduti: miei.filter(p => p.s && p.s < oggi).length,
       firmati: r.stato === "bozza" ? [] : [...f.coord, ...f.im, ...f.alt].filter(f.ok).map(p => p.n),
       mancano: r.stato === "bozza" ? [] : f.manca,
-      stato: r.stato === "bozza" ? (r.riaperture ? "riaperto" : "bozza") : r.invio ? "inviato" : f.manca.length ? "firme" : "inviare",
+      // chiuso come nel verbale: firme complete (o inviato se l'impresa non ha firmato) e nessun punto aperto
+      stato:
+        r.stato === "bozza"
+          ? r.riaperture
+            ? "riaperto"
+            : "bozza"
+          : f.manca.length
+            ? "firme"
+            : !f.imOk && !r.invio
+              ? "inviare"
+              : miei.length
+                ? "aperti"
+                : "chiuso",
+      inviato: !!r.invio,
     };
   });
 }

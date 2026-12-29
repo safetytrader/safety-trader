@@ -24,9 +24,8 @@ export function firme(v) {
     imNo = !im.length ? { t: "assente" } : v.im,
     coord = [...cse, ...ass, ...x3],
     m = [];
-  if (!coord.length) m.push("CSE o assistente");
-  cse.forEach((p) => ok(p) || m.push(p.n));
-  if (ass.length && !ass.some(ok)) m.push(ass.map((p) => p.n).join(" o "));
+  // per il coordinamento basta una firma: il CSE oppure un suo assistente
+  if (!coord.some(ok)) m.push("CSE o assistente");
   if (!imOk && !imNo) m.push("impresa");
   return {
     coord,

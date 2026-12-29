@@ -269,7 +269,7 @@ export function avviaMotore(root, ctx) {
       conNota = (p) => p.t + (p.nota ? "\nNota: " + p.nota : "");
     S_("1. Verbale numero", [
       kv("Verbale", `N° ${v.n}`),
-      kv("Data e ora", it(v.d) + (v.oi ? `, dalle ${v.oi}` : "") + (v.of ? ` alle ${v.of}` : "")),
+      kv("Data e ora", it(v.d) + (v.oi ? `, ore ${v.oi}` : "")),
       kv("Cantiere", v.l),
       kv("Indirizzo", hd.ind),
       kv("Commessa", hd.cod),
@@ -279,7 +279,7 @@ export function avviaMotore(root, ctx) {
       !cseQui(v) &&
         v.part.some((p) => p.p && eAss(p)) &&
         "Sopralluogo svolto dall'assistente per conto del CSE nominato, a cui il verbale è trasmesso.",
-      "Il verbale riporta quanto verificato nelle zone e nelle lavorazioni indicate, alla data e nell'orario del sopralluogo. Non sostituisce la vigilanza dei datori di lavoro, dei dirigenti e dei preposti.",
+      "Il verbale riporta quanto verificato nelle zone e nelle lavorazioni indicate, alla data e all'ora del sopralluogo. Non sostituisce la vigilanza dei datori di lavoro, dei dirigenti e dei preposti.",
     ]);
     S_(
       "2. Partecipanti e imprese: presenti",
@@ -488,7 +488,7 @@ export function avviaMotore(root, ctx) {
       : [];
   };
   const testaDoc = (v) => v.hd || { ...(W.st || {}) };
-  // Firme: i nomi sono quelli dei presenti. Obbligatorie: CSE e assistente, se presenti, e una firma per l'impresa.
+  // Firme: i nomi sono quelli dei presenti. Bastano una firma del coordinamento (CSE oppure assistente) e una dell'impresa.
   // Se l'impresa è assente o rifiuta, basta la firma di CSE o assistente e il verbale si invia.
   const pronto = (f) => !f.manca.length;
   // si riapre solo l’ultimo verbale firmato e solo prima dell’invio; una bozza successiva mai firmata si può eliminare
@@ -966,7 +966,7 @@ export function avviaMotore(root, ctx) {
   const VI = [
     function (v) {
       const pr = S.v[S.v.indexOf(v) - 1];
-      return `${pr && riapribile(pr) ? `<div class="manca"><b>Il verbale N° ${pr.n} non risulta inviato.</b> Puoi ancora correggerlo.<div class="act" style="margin:8px 0 0">${btn("riapri." + (S.i - 1), `Riapri il N° ${pr.n} per correggere`)}</div></div>` : ""}<h2>Dati e presenti</h2><p class="mut" style="margin-top:6px">${E(S.cn)}</p>${inp("d", v.d, "Data", 'type="date"')}<div class="two">${inp("oi", v.oi || "", "Ora di inizio", 'type="time"')}${inp("of", v.of || "", "Ora di fine", 'type="time"')}</div><div id="mt">${meteoV(v)}</div>
+      return `${pr && riapribile(pr) ? `<div class="manca"><b>Il verbale N° ${pr.n} non risulta inviato.</b> Puoi ancora correggerlo.<div class="act" style="margin:8px 0 0">${btn("riapri." + (S.i - 1), `Riapri il N° ${pr.n} per correggere`)}</div></div>` : ""}<h2>Dati e presenti</h2><p class="mut" style="margin-top:6px">${E(S.cn)}</p><div class="two">${inp("d", v.d, "Data", 'type="date"')}${inp("oi", v.oi || "", "Ora", 'type="time"')}</div><div id="mt">${meteoV(v)}</div>
  <h3>Partecipanti</h3><p class="mut">Spunta chi è presente. I nomi restano in elenco per tutti i verbali.</p>${GR.map((g, k) => `<p style="margin-top:16px;font-weight:600">${g}</p>` + v.part.map((p, i) => (p.g != k ? "" : edp == p.id ? `<div class="card sel">${inp(`S.rub.${i}.n`, p.n, "Nome")}${inp(`S.rub.${i}.r`, p.r, "Ruolo e azienda")}<div class="act">${btn("fatto", "Fatto", "pieno")}${btn("delpart." + i, "Elimina dall'elenco")}</div></div>` : `<div class="riga">${chk(`part.${i}.p`, p.p, E(p.n || "Senza nome") + (p.r ? `<br><span class="mut">${E(p.r)}</span>` : ""))}<button class="mod" id="mo${p.id}" data-z="edita.${p.id}" aria-label="Modifica ${E(p.n)}">Modifica</button></div>`)).join("") + `<details><summary class="mut">Aggiungi persona</summary><div class="two"><label>Nome<input id="pn${k}"></label><label>Ruolo e azienda<input id="pr${k}" placeholder="${["es. RUP", "es. CSE, Assistente CSE", "es. Capocantiere, Impresa Rossi"][k]}"></label></div><div class="act">${btn("addpart." + k, "Aggiungi")}</div></details>`).join("")}
  <h3>Imprese presenti</h3><p class="mut">Metti solo la spunta: l\'elenco è quello delle imprese del cantiere. Se ne manca una, la aggiungi sotto.</p>${S.db.length ? `<label>Impresa affidataria<select id="aff"><option value="">Da scegliere</option>${S.db.map((d) => `<option value="${E(d.id)}" ${d.id == S.aff ? "selected" : ""}>${E(d.n)}</option>`).join("")}</select></label>` : '<p style="margin-top:10px">Nessuna impresa nel cantiere: aggiungile da SafetyTrader o qui sotto.</p>'}${v.imp.map((I, i) => (edp == I.id ? `<div class="card sel">${inp(`S.db.${i}.n`, I.n, "Nome")}<div class="act">${btn("fatto", "Fatto", "pieno")}${btn("deldb." + i, "Elimina dall'elenco")}</div></div>` : `<div class="card"><div class="hdi">${chk(`imp.${i}.p`, I.p, `<b>${E(I.n)}</b><br><span class="mut">${E(I.ru || "")}${I.man ? ", aggiunta a mano" : ""}</span>`)}${I.man ? `<button class="mod" id="mo${I.id}" data-z="edita.${I.id}" aria-label="Modifica ${E(I.n)}">Modifica</button>` : ""}</div></div>`)).join("")}
  <details><summary class="mut">Aggiungi impresa a mano</summary><label>Nome<input id="in"></label><label>Ruolo<select id="ir"><option>Subappaltatrice</option><option>Affidataria</option><option>Lavoratore autonomo</option><option>Fornitore</option></select></label><label class="chk"><input type="checkbox" id="iril"><span>Crea anche un rilievo: non risulta tra le imprese del cantiere</span></label><div class="act">${btn("addimp", "Aggiungi")}</div></details>${msg ? `<p role="status">${E(msg)}</p>` : ""}`;
@@ -1084,7 +1084,7 @@ export function avviaMotore(root, ctx) {
          si = f.ok(p);
        return `<div class="rie"><div class="t"><span><b style="font-size:16px">${E(p.n)}</b><br><span class="mut">${E(p.r || "")}${si ? `${p.r ? ". " : ""}${it(x.d)}${x.h ? " alle " + x.h : ""}${x.m ? ". " + E(x.m) : ""}` : nota ? `${p.r ? ". " : ""}${nota}` : ""}</span></span>${si ? `<b class="verde" style="font-size:16px">${x.inv ? "Trasmesso" : "Firmato"}</b>` : v.inv ? '<span class="mut">Non firmato</span>' : `<button class="b ${nota != "Facoltativa" && !n ? "pieno" : ""}" id="zfirma_${p.id}" data-z="firma.${p.id}">Firma</button>`}</div>${x?.s ? `<div class="sig">${firmaSvg(x.s, "Firma di " + x.n)}</div>` : ""}</div>`;
      };
-   return `<h3>Coordinamento</h3>${f.coord.map((p) => riga(p, "Obbligatoria")).join("") || '<p class="mut">Nessun CSE o assistente tra i presenti. Segnalo nella scheda Dati: nel ruolo deve comparire «CSE».</p>'}
+   return `<h3>Coordinamento</h3>${f.coord.map((p) => riga(p, f.unCoord ? "Facoltativa" : f.coord.length > 1 ? "Basta una firma: CSE o assistente" : "Obbligatoria")).join("") || '<p class="mut">Nessun CSE o assistente tra i presenti. Segnalo nella scheda Dati: nel ruolo deve comparire «CSE».</p>'}
   <h3>Impresa</h3>${f.im.map((p) => riga(p, f.imOk || f.imNo ? "Facoltativa" : f.im.length > 1 ? "Basta una firma per l’impresa" : "Obbligatoria")).join("")}${f.imNo ? `<div class="manca">${f.imNo.t == "rifiuta" ? "L’impresa ha rifiutato di firmare" : f.im.length ? "L’impresa non è più presente" : "Nessuno dell’impresa è segnato tra i presenti"}${f.imNo.m ? ": " + E(f.imNo.m) : ""}. Il verbale si invia con la sola firma del CSE o dell’assistente.${v.im && !v.inv ? `<div class="act" style="margin:8px 0 0">${btn("imsi", "Annulla, l’impresa firma")}</div>` : ""}</div>` : ""}
   ${em && !v.inv ? `<div class="act">${!f.imOk && !f.imNo ? btn("imno", "L’impresa non c’è o non firma") : ""}${!f.imOk ? btn("firma.altro", "Firma un’altra persona dell’impresa") : ""}</div>` : ""}
   ${f.alt.length ? `<h3>Altri presenti</h3>${f.alt.map((p) => riga(p, "Facoltativa")).join("")}` : ""}
@@ -1124,7 +1124,7 @@ export function avviaMotore(root, ctx) {
     const f = firme(v);
     return {
       r: [...f.coord, ...f.im, ...f.alt]
-        .filter((p) => f.ok(p) || f.coord.includes(p) || (f.im.includes(p) && !f.imOk && !f.imNo && f.im.length == 1))
+        .filter((p) => f.ok(p) || (f.coord.includes(p) && !f.unCoord) || (f.im.includes(p) && !f.imOk && !f.imNo && f.im.length == 1))
         .map((p) => {
           const x = v.fi[p.id];
           return {
@@ -2331,7 +2331,7 @@ export function avviaMotore(root, ctx) {
             const f = firme(v);
             return [
               ...[...f.coord, ...f.im, ...f.alt]
-                .filter((p) => f.ok(p) || f.coord.includes(p))
+                .filter((p) => f.ok(p) || (f.coord.includes(p) && !f.unCoord))
                 .map(
                   (p) =>
                     `${p.n}${p.r ? ", " + p.r : ""}: ${f.ok(p) ? "firmato il " + it(v.fi[p.id].d) + (v.fi[p.id].m ? ". " + v.fi[p.id].m : "") : "manca"}`,
@@ -2390,7 +2390,6 @@ export function avviaMotore(root, ctx) {
     } else if (b.dataset.a) {
       const { q, a } = b.dataset;
       A.a[q] == a ? delete A.a[q] : (A.a[q] = a);
-      if (V().d == giorno(0)) V().of = adesso().slice(11);
       domande();
       conta();
       salva();

@@ -9,8 +9,9 @@ const STATI: Record<RigaElenco["stato"], string> = {
   bozza: "Bozza",
   riaperto: "Da rifirmare",
   firme: "Firme da completare",
-  inviare: "Firmato, da inviare",
-  inviato: "Inviato",
+  inviare: "Da inviare all'impresa",
+  aperti: "Firmato, con punti aperti",
+  chiuso: "Chiuso",
 };
 const PRIMI = 10;
 
@@ -37,7 +38,7 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
   const inCorso = ultimo && (ultimo.stato === "bozza" || ultimo.stato === "riaperto") ? ultimo : null;
   const aperti = righe?.reduce((n, r) => n + r.aperti, 0) ?? 0;
   const scaduti = righe?.reduce((n, r) => n + r.scaduti, 0) ?? 0;
-  const daInviare = righe?.filter(r => r.stato === "firme" || r.stato === "inviare").length ?? 0;
+  const daFinire = righe?.filter(r => r.stato === "firme" || r.stato === "inviare").length ?? 0;
 
   async function principale() {
     if (!ultimo) return onApri();
@@ -62,7 +63,7 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
             <p className="sop-sub">
               {conta(righe.length, "verbale", "verbali")}, {conta(aperti, "punto aperto", "punti aperti")}
               {scaduti ? <b className="sop-rosso"> ({conta(scaduti, "scaduto", "scaduti")})</b> : null}
-              {daInviare ? `, ${daInviare} da completare o inviare` : ""}
+              {daFinire ? `, ${daFinire} da completare` : ""}
             </p>
           ) : null}
         </div>
@@ -107,7 +108,7 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
                     <b>N° {r.numero}</b>
                     <span className="sop-nota">
                       {giorno(r.data)}
-                      {r.orario ? <span className="sop-ora">{r.orario}</span> : null}
+                      {r.ora ? <span className="sop-ora">ore {r.ora}</span> : null}
                     </span>
                   </td>
                   <td data-l="Lavorazioni">
@@ -161,6 +162,7 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
                   <td data-l="Stato">
                     <div>
                       <span className={`sop-stato sop-${r.stato}`}>{STATI[r.stato]}</span>
+                      {r.inviato ? <span className="sop-nota sop-inviato">Inviato</span> : null}
                     </div>
                   </td>
                   <td className="sop-az">
@@ -323,17 +325,21 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
           color: #334155;
         }
         .sop-riaperto,
+        .sop-inviare,
         .sop-firme {
           background: #fef3c7;
           color: #92400e;
         }
-        .sop-inviare {
+        .sop-aperti {
           background: #dbeafe;
           color: #1d4ed8;
         }
-        .sop-inviato {
+        .sop-chiuso {
           background: #dcfce7;
           color: #166534;
+        }
+        .sop-inviato {
+          margin: 4px 0 0 2px;
         }
         .sop-az {
           text-align: right;
