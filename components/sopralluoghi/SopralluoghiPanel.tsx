@@ -141,6 +141,8 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
                           {r.gravi ? `, ${conta(r.gravi, "grave", "gravi")}` : ""}
                           {r.scaduti ? `, ${conta(r.scaduti, "scaduto", "scaduti")}` : ""}
                         </span>
+                      ) : r.rilievi && !bozza ? (
+                        <span className="sop-nota">nessuno aperto</span>
                       ) : null}
                     </div>
                   </td>
@@ -263,7 +265,7 @@ export function SopralluoghiPanel({ cantiereId, onApri }: Props) {
           padding: 14px 12px;
           vertical-align: top;
           border-top: 1px solid #e2e8f0;
-          overflow-wrap: anywhere;
+          overflow-wrap: break-word;
         }
         .sop-tab th:first-child,
         .sop-tab td:first-child {
