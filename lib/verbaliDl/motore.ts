@@ -81,6 +81,7 @@ export function avviaMotoreDl(root, ctx) {
     ...v.dati,
   });
   if (v.stato == "bozza" && !S.oi && v.d == oggi()) S.oi = adesso().slice(11);
+  let st = ctx.studio || {};
   let tab = 0,
     ape = S.lav.length ? 0 : -1,
     msg = "";
@@ -318,6 +319,7 @@ export function avviaMotoreDl(root, ctx) {
       tit: "Verbale di sopralluogo della direzione lavori",
       n: v.n,
       d: v.d,
+      hd: st,
       com: S.com,
       comL: pub() ? "Stazione appaltante" : "Committente",
       cant: cn.nome,
@@ -612,7 +614,7 @@ ${
     },
     () =>
       foglio(v.doc || documento()) +
-      `<div class="act">${btn("pdf", "Scarica il PDF", "pieno")}${navigator.canShare ? btn("condividi", "Condividi il PDF") : ""}${btn("copia", "Copia il testo")}</div><p class="mut" id="msg" role="status">${E(msg)}</p>`,
+      `<div class="act">${btn("pdf", "Scarica il PDF", "pieno")}${navigator.canShare ? btn("condividi", "Condividi il PDF") : ""}${btn("copia", "Copia il testo")}</div>${boz() ? `<p class="mut">${st.n || st.logo ? "Logo e dati in testa vengono dalle" : "Per avere logo e dati in testa al verbale compila le"} <a href="/account#intestazione" target="_blank" rel="noopener">impostazioni account</a>.</p>` : ""}<p class="mut" id="msg" role="status">${E(msg)}</p>`,
   ];
 
   // ---- anteprima
@@ -644,7 +646,7 @@ ${
     testo: (s) => s.r.map((x) => `<p>${x.b ? `<b>${E(x.b)}:</b> ` : ""}${E(x.t)}${x.s ? `<small>${E(x.s)}</small>` : ""}</p>${fot(x.ph)}`).join(""),
   };
   const foglio = (D) =>
-    `<article class="fg" id="fg"><div class="fgt"><div><b>${E(D.com || "Committente")}</b><small>${E(D.comL)}</small></div>${boz() ? '<span class="boz">Bozza</span>' : ""}</div><div class="fgh"><div class="fgn">N° ${D.n}</div><div><p class="tdoc">${E(D.tit)}</p><small>${E(D.cant)}, ${it(D.d)}</small></div></div>
+    `<article class="fg" id="fg"><div class="fgt">${D.hd?.logo ? `<img src="${E(D.hd.logo)}" alt="Logo">` : ""}${D.hd?.n || D.hd?.l ? `<div>${D.hd.n ? `<b>${E(D.hd.n)}</b>` : ""}${(D.hd.l || []).map((r) => `<small>${E(r)}</small>`).join("")}</div>` : ""}${boz() ? '<span class="boz">Bozza</span>' : ""}</div><div class="fgh"><div class="fgn">N° ${D.n}</div><div><p class="tdoc">${E(D.tit)}</p><small>${E(D.cant)}, ${it(D.d)}</small>${D.com ? `<small>${E(D.comL)}: ${E(D.com)}</small>` : ""}</div></div>
 <div class="sint">${D.sint.map(([n, t, al]) => `<p class="${al ? "al" : ""}"><b>${n}</b>${t}</p>`).join("")}</div>
 ${D.sez.map((s, i) => `<h3><i>${i + 1}</i>${E(s.h)}</h3>${DIS[s.t](s)}`).join("")}
 <h3><i>${D.sez.length + 1}</i>Firme</h3><div class="fir">${D.fir
@@ -669,6 +671,7 @@ ${D.sez.map((s, i) => `<h3><i>${i + 1}</i>${E(s.h)}</h3>${DIS[s.t](s)}`).join(""
                 )
               : s.r.map((x) => (x.b ? x.b + ": " : "") + x.t + (x.s ? " (" + x.s + ")" : ""));
     return [
+      ...(D.hd?.n ? [D.hd.n, ...(D.hd.l || []), ""] : []),
       `${D.tit} N° ${D.n}`.toUpperCase(),
       ...(boz() ? ["BOZZA"] : []),
       `${D.cant}, ${it(D.d)}. ${D.comL}: ${D.com}`,
@@ -964,8 +967,18 @@ ${D.sez.map((s, i) => `<h3><i>${i + 1}</i>${E(s.h)}</h3>${DIS[s.t](s)}`).join(""
   });
   if (!boz()) tab = v.inv || (!firmeMancanti(v).obbligatorie.length && !firmeMancanti(v).impresa) ? 6 : 5;
   mostra(1);
+  // tornando dalle impostazioni account l'intestazione è già quella nuova
+  const rientro = async () => {
+    if (document.visibilityState != "visible") return;
+    const x = await ctx.intestazione().catch(() => null);
+    if (!x || JSON.stringify(x) == JSON.stringify(st)) return;
+    st = x;
+    if (boz() && tab == 6 && !$("dlg")?.open) mostra();
+  };
+  document.addEventListener("visibilitychange", rientro);
   return {
     chiudi() {
+      document.removeEventListener("visibilitychange", rientro);
       URLF.forEach((u) => URL.revokeObjectURL(u));
       URLF.clear();
     },

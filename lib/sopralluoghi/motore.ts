@@ -72,7 +72,7 @@ export function avviaMotore(root, ctx) {
   const aperte = new Set(),
     piu = new Set();
   const V = () => S.v[S.i],
-    salva = () => ctx.salva(S, V(), W.st);
+    salva = () => ctx.salva(S, V());
   // stessa domanda in due lavorazioni selezionate insieme: resta la più specifica (a sinistra), salvo risposta già data
   const DUP =
     "ktn0:sc0,tr0 tr0:sc0 ktn2:sc3 ktn3:sc1 ktn5:tr5 ksb0:sc0 ksb1:sc1,sc2 sc5:tr2 kpz0:tr4 kae0:am0 kae4:am4 kae5:am5 ksd0:af0 ksd3:af1 ksd2:st4 kso1:st3 ca3:kfo2 kcb1:ie1 kqu0:ie0 kid1:ii2 kid0:kai4 kdm0:de0 kst0:de2 kst3:de4 pm7:psm5 kpl1:qu4 kpl0:qu3 gu4:fv0 kft1:gu4,fv0 kft0:co20 kfa1:kos0 kfa2:kos1 kfa4:kos3,sr3 kpm0:sr2 kpm4:sr4 kma3:ksp3 kmx3:sl1 kai0:pc1 kpt2:ta2"
@@ -488,6 +488,9 @@ export function avviaMotore(root, ctx) {
       : [];
   };
   const testaDoc = (v) => v.hd || { ...(W.st || {}) };
+  const righeT = (h) => h.l || (h.r ? [h.r] : []);
+  const testa_ = (h) =>
+    `${h.logo ? `<img src="${E(h.logo)}" alt="Logo" style="background:#fff">` : ""}${h.n || h.r ? `<div>${h.n ? `<b>${E(h.n)}</b>` : ""}${righeT(h).map((r) => `<small>${E(r)}</small>`).join("")}</div>` : ""}`;
   // Firme: i nomi sono quelli dei presenti. Bastano una firma del coordinamento (CSE oppure assistente) e una dell'impresa.
   // Se l'impresa è assente o rifiuta, basta la firma di CSE o assistente e il verbale si invia.
   const pronto = (f) => !f.manca.length;
@@ -1195,7 +1198,7 @@ export function avviaMotore(root, ctx) {
         .map((l) => `<div><dt>${l}</dt><dd>${E(g[l])}</dd></div>`)
         .join("")}</dl></div></section>`;
     };
-    return `<article class="fg"><div class="fgt">${h.logo ? `<img src="${E(h.logo)}" alt="Logo">` : ""}<div>${h.n ? `<b>${E(h.n)}</b>` : ""}${h.r ? `<small>${E(h.r)}</small>` : ""}</div>${em ? "" : '<span class="boz">Bozza</span>'}</div>
+    return `<article class="fg"><div class="fgt">${testa_(h)}${em ? "" : '<span class="boz">Bozza</span>'}</div>
  <div class="fgh"><p class="fgn">N° ${v.n}</p><div><p class="tdoc">Verbale di Coordinamento e Sopralluogo</p><small>${E(v.l)}, ${it(v.d)}</small></div></div>
  ${((s) => (s.length ? `<div class="sint">${s.map(([n, t], i) => `<p class="${n && (i == 1 || i == 2) ? "al" : ""}"><b>${n}</b>${t}</p>`).join("")}</div>` : ""))(sintesi(D))}
  ${o.map((s) => `${s.h ? `<h3><i>${s.n}</i>${E(s.h)}</h3>` : ""}${s.sub ? `<h4>${E(maiu(s.sub))}</h4>` : ""}${s.b.map((b) => (b.k == "p" ? `<p>${E(b.t)}</p>` : b.k == "kv" ? dati(b.r) : b.k == "tab" ? `<table><thead><tr>${b.th.map((t) => `<th>${E(t)}</th>`).join("")}</tr></thead><tbody>${b.r.map((r) => `<tr>${r.map((c, i) => `<td data-l="${E(b.th[i])}">${cel(b, r, c, i)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ril(b))).join("")}`).join("")}
@@ -1563,17 +1566,18 @@ export function avviaMotore(root, ctx) {
       }),
       content: [
         {
-          absolutePosition: { x: 40, y: 28 },
+          absolutePosition: { x: 40, y: righeT(h).length > 3 ? 18 : 28 },
           columnGap: 14,
           columns: [
             ...(h.logo ? [{ width: 150, image: h.logo, fit: [150, 50] }] : []),
             {
               width: "*",
               alignment: h.logo ? "right" : "left",
-              margin: [0, 8, 0, 0],
+              margin: [0, righeT(h).length > 2 ? 0 : 8, 0, 0],
               stack: [
                 { text: corta(h.n || "", 60), bold: true, fontSize: 12, color: BL },
-                { text: corta(h.r || "", 90), fontSize: 8.5, color: GRI },
+                // sopra la fascia c'è posto per cinque righe
+                ...righeT(h).slice(0, 5).map((r) => ({ text: corta(r, 90), fontSize: righeT(h).length > 4 ? 7 : 8, color: GRI, lineHeight: 1, noWrap: true })),
               ],
             },
           ],
@@ -1916,54 +1920,16 @@ export function avviaMotore(root, ctx) {
       const v = V(),
         a = W.st || {},
         c = S.hd || {};
-      let logo = a.logo || "";
       const c_ = (i, t, x, p) => `<label>${t}<input id="${i}" value="${E(x || "")}" placeholder="${p}"></label>`;
       modulo(
         "Intestazione del verbale",
-        `<p class="mut">La scrivi una volta: vale per tutti i verbali.</p>${c_("hn", "Studio o società", a.n, "es. Studio Rossi Ingegneria")}${c_("hr", "Recapiti", a.r, "es. Via Roma 1, Torino, P. IVA, PEC")}<label>Logo<input type="file" accept="image/*" id="hl"></label><div id="hlv"></div><h3>Questo cantiere</h3>${c_("hi", "Indirizzo", c.ind, "es. Via Sardorella, Genova")}${c_("hc", "Commessa", c.cod, "es. PRJ001")}${c_("hm", "Committente", c.com, "es. Comune di Genova")}`,
+        `<div class="fg" style="padding:14px 16px"><div class="fgt" style="margin:0">${testa_(a) || "<div><small>Nessun dato ancora inserito.</small></div>"}</div></div><p class="mut">I tuoi dati e il logo valgono per tutti i verbali. <a href="/account#intestazione" target="_blank" rel="noopener">Modificali nelle impostazioni account</a></p><h3>Questo cantiere</h3>${c_("hi", "Indirizzo", c.ind, "es. Via Sardorella, Genova")}${c_("hc", "Commessa", c.cod, "es. PRJ001")}${c_("hm", "Committente", c.com, "es. Comune di Genova")}`,
         "Salva",
         () => {
           const x = (i) => $(i).value.trim();
-          W.st = { n: x("hn"), r: x("hr"), logo };
           S.hd = { ind: x("hi"), cod: x("hc"), com: x("hm") };
         },
       );
-      const ved = () => {
-        $("hlv").innerHTML = logo
-          ? `<img src="${E(logo)}" alt="Logo scelto" style="width:auto;max-width:180px;max-height:80px;background:#fff;margin-top:8px"><button class="mod" id="hlx">Togli il logo</button>`
-          : "";
-        if (logo)
-          $("hlx").onclick = () => {
-            logo = "";
-            $("hl").value = "";
-            ved();
-          };
-      };
-      ved();
-      $("hl").onchange = async (e) => {
-        const f = e.target.files[0];
-        if (!f) return;
-        const u = URL.createObjectURL(f);
-        try {
-          const i = new Image();
-          i.src = u;
-          await i.decode();
-          const w = i.naturalWidth || 400,
-            h = i.naturalHeight || 200,
-            k = Math.min(1, 480 / w, 200 / h),
-            q = document.createElement("canvas");
-          q.width = Math.max(1, Math.round(w * k));
-          q.height = Math.max(1, Math.round(h * k));
-          q.getContext("2d").drawImage(i, 0, 0, q.width, q.height);
-          logo = q.toDataURL("image/png");
-          $("perr").textContent = "";
-          ved();
-        } catch {
-          $("perr").textContent = "Non riesco a leggere questa immagine: usa PNG o JPG.";
-        } finally {
-          URL.revokeObjectURL(u);
-        }
-      };
       return false;
     },
     async esporta() {
@@ -2512,8 +2478,18 @@ export function avviaMotore(root, ctx) {
   if (V().stato != "bozza") S.tab = pronto(firme(V())) && V().inv ? 6 : 5;
   alMostra();
   mostra(1);
+  // tornando dalle impostazioni account l'intestazione è già quella nuova
+  const rientro = async () => {
+    if (document.visibilityState != "visible") return;
+    const x = await ctx.intestazione().catch(() => null);
+    if (!x || JSON.stringify(x) == JSON.stringify(W.st)) return;
+    W.st = x;
+    if (S.tab == 6 && !$("dlg").open) mostra();
+  };
+  document.addEventListener("visibilitychange", rientro);
   return {
     chiudi() {
+      document.removeEventListener("visibilitychange", rientro);
       URLF.forEach((u) => URL.revokeObjectURL(u));
       URLF.clear();
     },

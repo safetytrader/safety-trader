@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { leggiIntestazione } from "@/lib/intestazione";
 import type { CantiereApp, Salvataggio } from "@/lib/sopralluoghi/archivio";
 
 /* Verbali della direzione lavori: lettura e salvataggio su Supabase, con copia sul dispositivo finché la rete non conferma. */
@@ -111,11 +112,12 @@ export type RigaElencoDl = {
 export async function elencoVerbaliDl(cantiereId: string | number): Promise<RigaElencoDl[]> {
   const { data, error } = await supabase
     .from("verbali_dl")
-    .select("id, numero, data, stato, dati, documento, firme, invio, riaperture")
+    .select("id, numero, data, stato, dati, ap:documento->ap, ril:documento->ril, fir:documento->fir, firme, invio, riaperture")
     .eq("cantiere_id", cantiereId)
     .order("numero", { ascending: false });
   if (error) throw errore(error);
-  const righe = (data ?? []) as unknown as Riga[];
+  // del documento bastano questi campi: il resto, logo compreso, qui non serve
+  const righe = ((data ?? []) as unknown as (Riga & Documento)[]).map(x => ({ ...x, documento: x.fir ? { ap: x.ap, ril: x.ril, fir: x.fir, sez: [] } : null })) as Riga[];
   const ultimoFirmato = righe.find(r => r.stato === "emesso")?.id;
   return righe.map(r => {
     const v = daRiga(r);
@@ -193,7 +195,8 @@ export async function apriVerbaleDl(
     if (error) throw errore(error);
     return data as Riga | null;
   };
-  let r = await leggiRiga();
+  const [prima, studio] = await Promise.all([leggiRiga(), leggiIntestazione(userId).catch(e => Promise.reject(errore(e)))]);
+  let r = prima;
   if (!r) throw new Error("Verbale non trovato.");
   const cid = String(cantiere.id);
   const { data: dopo } = await supabase.from("verbali_dl").select("id").eq("cantiere_id", cid).gt("numero", r.numero).limit(1);
@@ -341,6 +344,8 @@ export async function apriVerbaleDl(
   return {
     v,
     ultimo: !dopo?.length,
+    studio,
+    intestazione: () => leggiIntestazione(userId),
     cantiere,
     conflitto,
     async risolviConflitto(tieni: "dispositivo" | "salvata") {

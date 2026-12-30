@@ -4,6 +4,7 @@
  * osservazioni generali, prescrizioni, firme; in allegato la checklist completa.
  */
 import { supabase } from "@/lib/supabaseClient";
+import { leggiIntestazione, type Intestazione } from "@/lib/intestazione";
 import { CHECKLIST_ITEMS } from "@/lib/constants";
 import {
   POS_EXCLUDED_IDS,
@@ -177,7 +178,7 @@ function prescrizioni(esito: string, ruolo: Ruolo, ril: ReturnType<typeof riliev
     : "Nessuna prescrizione.";
 }
 
-export function buildVerbalePosHtml(cantiere: Cantiere, imp: Impresa, user: UserLike, ver: VerificaSalvata) {
+export function buildVerbalePosHtml(cantiere: Cantiere, imp: Impresa, user: UserLike, ver: VerificaSalvata, testa: Intestazione = {}) {
   const voci = vociVerifica(ver);
   const tutte = tutteLeVoci(ver);
   const esito = computeEsito(tutte);
@@ -221,6 +222,9 @@ export function buildVerbalePosHtml(cantiere: Cantiere, imp: Impresa, user: User
   .esito { border: 2px solid #0f172a; padding: 10px 12px; margin: 6px 0; }
   .esito strong { font-size: 12.5pt; display: block; margin-bottom: 4px; }
   .esito.non_idoneo { border-color: #b91c1c; } .esito.idoneo_con_prescrizioni { border-color: #b45309; } .esito.idoneo { border-color: #15803d; }
+  .testa { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 3px solid #0f172a; }
+  .testa img { max-width: 44mm; max-height: 18mm; } .testa img + div { text-align: right; }
+  .testa strong { display: block; font-size: 12pt; } .testa span { display: block; font-size: 8.5pt; color: #475569; }
   .bozza { margin: 0 0 10px; padding: 6px 10px; background: #fef3c7; color: #92400e; font-weight: 700; text-align: center; }
   .firme { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 18px; font-size: 9.5pt; }
   .firme div { border-top: 1px solid #0f172a; padding-top: 4px; min-height: 60px; }
@@ -231,6 +235,7 @@ export function buildVerbalePosHtml(cantiere: Cantiere, imp: Impresa, user: User
 </style></head>
 <body>
   ${bozza ? `<div class="bozza">BOZZA — verifica non ancora confermata</div>` : ""}
+  ${testa.logo || testa.n ? `<div class="testa">${testa.logo ? `<img src="${esc(testa.logo)}" alt="Logo"/>` : ""}<div><strong>${esc(testa.n)}</strong>${(testa.l || []).map(r => `<span>${esc(r)}</span>`).join("")}</div></div>` : ""}
   <h1>${titolo}</h1>
   <p class="base">${base}</p>
 
@@ -301,7 +306,10 @@ export async function openVerbalePosPrint(cantiere: Cantiere, imp: Impresa, user
     win.close();
     throw new Error("Nessuna verifica del POS per questa impresa: avviala dalla scheda Checklist.");
   }
-  const html = buildVerbalePosHtml(cantiere, imp, user, ver);
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user?.id;
+  const testa = id ? await leggiIntestazione(id).catch(() => ({})) : {};
+  const html = buildVerbalePosHtml(cantiere, imp, user, ver, testa);
   win.document.open();
   win.document.write(html);
   win.document.close();

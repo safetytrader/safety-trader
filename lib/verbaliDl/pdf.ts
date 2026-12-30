@@ -39,6 +39,7 @@ const cella = (c, i) => {
 export async function pdfDl(D, { bozza, firme, foto }) {
   const [M_, F_] = await Promise.all([import("pdfmake/build/pdfmake"), import("@/lib/sopralluoghi/font")]),
     pdfMake = M_.default || M_;
+  const h = D.hd || {};
   const images = {},
     tutte = [];
   // numera le foto nell'ordine in cui compaiono e le prepara per l'allegato
@@ -165,15 +166,29 @@ export async function pdfDl(D, { bozza, firme, foto }) {
       columns: [{ text: `Verbale DL N° ${D.n} del ${it(D.d)}, ${D.cant}` }, { width: 60, text: `${p} di ${t}`, alignment: "right" }],
     }),
     content: [
-      { text: D.com || " ", bold: true, fontSize: 12, color: BL },
-      { text: D.comL, color: GRI, fontSize: 8.5, margin: [0, 0, 0, 10] },
+      ...(h.logo || h.n || h.l
+        ? [
+            {
+              columnGap: 14,
+              margin: [0, 0, 0, 12],
+              columns: [
+                ...(h.logo ? [{ width: 150, image: h.logo, fit: [150, 56] }] : []),
+                {
+                  width: "*",
+                  alignment: h.logo ? "right" : "left",
+                  stack: [{ text: h.n || "", bold: true, fontSize: 12, color: BL }, ...(h.l || []).map((r) => ({ text: r, color: GRI, fontSize: 8 }))],
+                },
+              ],
+            },
+          ]
+        : []),
       {
         layout: nudo(16, 14),
         table: {
           widths: ["*", 90],
           body: [
             [
-              { fillColor: BL, stack: [{ text: D.tit, bold: true, fontSize: 17, color: "#fff" }, { text: `${D.cant}, ${it(D.d)}`, color: "#c4d3ef", margin: [0, 4, 0, 0] }] },
+              { fillColor: BL, stack: [{ text: D.tit, bold: true, fontSize: 17, color: "#fff" }, { text: `${D.cant}, ${it(D.d)}`, color: "#c4d3ef", margin: [0, 4, 0, 0] }, ...(D.com ? [{ text: `${D.comL}: ${D.com}`, color: "#c4d3ef" }] : [])] },
               { fillColor: BL, text: "N° " + D.n, bold: true, fontSize: 24, color: "#fff", alignment: "right" },
             ],
           ],

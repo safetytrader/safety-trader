@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { componiIntestazione, leggiDatiIntestazione, preparaLogo, salvaDatiIntestazione } from "@/lib/intestazione";
 import { signOut, updateUserProfile } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
 import {
@@ -21,6 +22,14 @@ const emptyProfile = () => ({
   sede_via: "",
   sede_cap: "",
   sede_citta: "",
+  titolo: "",
+  albo: "",
+  piva: "",
+  cf: "",
+  tel: "",
+  mail: "",
+  pec: "",
+  logo: "",
 });
 
 function profileFromMetadata(meta) {
@@ -42,6 +51,9 @@ function validateProfile(profile) {
   if (!profile.sede_via.trim()) return "Inserisci l'indirizzo della sede (via).";
   if (!profile.sede_cap.trim()) return "Inserisci il CAP.";
   if (!profile.sede_citta.trim()) return "Inserisci la città.";
+  for (const [k, nome] of [["mail", "email"], ["pec", "PEC"]]) {
+    if (profile[k].trim() && !/^\S+@\S+\.\S+$/.test(profile[k].trim())) return `Controlla l'indirizzo ${nome} dell'intestazione.`;
+  }
   return null;
 }
 
@@ -55,6 +67,32 @@ export default function AccountPage() {
   const [saveLoading, setSaveLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState(null);
+  const [logoMsg, setLogoMsg] = useState("");
+  // finché non sono arrivati i dati salvati non si può salvare: si cancellerebbe il logo
+  const [headerReady, setHeaderReady] = useState(false);
+  const userId = user?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    leggiDatiIntestazione(userId)
+      .then(d => {
+        if (cancelled) return;
+        setProfile(p => ({ ...p, ...Object.fromEntries(Object.entries(d).filter(([k, v]) => k in p && v)) }));
+        setHeaderReady(true);
+        if (window.location.hash === "#intestazione") {
+          setTimeout(() => document.getElementById("intestazione")?.scrollIntoView({ block: "start" }), 50);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setMessage("Non riesco a leggere i dati dell'intestazione: controlla la rete e ricarica la pagina.");
+        setMessageType("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,7 +104,7 @@ export default function AccountPage() {
         const u = data.session?.user ?? null;
         if (!cancelled) {
           setUser(u);
-          setProfile(profileFromMetadata(u?.user_metadata));
+          setProfile(p => ({ ...p, ...profileFromMetadata(u?.user_metadata) }));
           if (u?.id) {
             try {
               const p = await fetchUserProfile(u.id);
@@ -90,9 +128,9 @@ export default function AccountPage() {
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!cancelled) {
+        // i campi non si riscrivono qui: tornando sulla pagina si perderebbe quello che si sta scrivendo
         const u = session?.user ?? null;
         setUser(u);
-        setProfile(profileFromMetadata(u?.user_metadata));
         if (u?.id) {
           fetchUserProfile(u.id)
             .then(p => {
@@ -129,16 +167,16 @@ export default function AccountPage() {
       setSaveLoading(true);
       setMessage("");
       setMessageType(null);
+      await salvaDatiIntestazione(user.id, profile);
       await updateUserProfile(profile);
       const { data } = await supabase.auth.getUser();
-      if (data.user) {
-        setUser(data.user);
-        setProfile(profileFromMetadata(data.user.user_metadata));
-      }
+      if (data.user) setUser(data.user);
       showMsg("Profilo aggiornato correttamente.", "success");
     } catch (err) {
       const text =
-        err instanceof Error ? err.message : "Salvataggio profilo non riuscito.";
+        err?.message && !/fetch|network|load failed/i.test(err.message)
+          ? err.message
+          : "Salvataggio non riuscito: controlla la rete e riprova.";
       showMsg(text, "error");
     } finally {
       setSaveLoading(false);
@@ -158,6 +196,21 @@ export default function AccountPage() {
     }
   }
 
+  async function handleLogo(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const logo = await preparaLogo(file);
+      setProfile(p => ({ ...p, logo }));
+      setLogoMsg("");
+    } catch {
+      setLogoMsg("Non riesco a leggere questa immagine: usa PNG o JPG.");
+    }
+  }
+
+  const anteprima = componiIntestazione(profile);
+
   const setField = (key, value) => {
     setProfile(p => ({ ...p, [key]: value }));
   };
@@ -174,22 +227,9 @@ export default function AccountPage() {
                 <span className="account-badge">Account</span>
                 <h1 className="account-title">Impostazioni account</h1>
                 <p className="account-lead">
-                  Gestisci i dati del profilo utilizzati nell&apos;app e nei report.
+                  I tuoi dati compaiono nei report e, insieme al logo, in testa ai verbali.
                 </p>
               </header>
-
-              {message ? (
-                <div
-                  className={
-                    messageType === "error"
-                      ? "account-alert account-alert-error"
-                      : "account-alert account-alert-success"
-                  }
-                  role="status"
-                >
-                  {message}
-                </div>
-              ) : null}
 
               <div className="account-card">
                 <div className="account-section">
@@ -230,6 +270,17 @@ export default function AccountPage() {
                 <div className="account-section">
                   <h2 className="account-section-title">Dati personali</h2>
                   <div className="account-form-grid account-form-grid-2">
+                    <div className="account-form-group account-form-group-full">
+                      <label htmlFor="account-titolo">Titolo (facoltativo)</label>
+                      <input
+                        id="account-titolo"
+                        type="text"
+                        value={profile.titolo}
+                        onChange={e => setField("titolo", e.target.value)}
+                        autoComplete="honorific-prefix"
+                        placeholder="es. Ing., Arch., Geom."
+                      />
+                    </div>
                     <div className="account-form-group">
                       <label htmlFor="account-nome">Nome</label>
                       <input
@@ -250,10 +301,21 @@ export default function AccountPage() {
                         autoComplete="family-name"
                       />
                     </div>
+                    <div className="account-form-group account-form-group-full">
+                      <label htmlFor="account-albo">Iscrizione all&apos;albo (facoltativa)</label>
+                      <input
+                        id="account-albo"
+                        type="text"
+                        value={profile.albo}
+                        onChange={e => setField("albo", e.target.value)}
+                        autoComplete="off"
+                        placeholder="es. Ordine degli Ingegneri di Torino n. 1234"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="account-section account-section-last">
+                <div className="account-section">
                   <h2 className="account-section-title">Società e sede</h2>
                   <div className="account-form-grid account-form-grid-2">
                     <div className="account-form-group account-form-group-full">
@@ -296,15 +358,126 @@ export default function AccountPage() {
                         autoComplete="address-level2"
                       />
                     </div>
+                    <div className="account-form-group">
+                      <label htmlFor="account-piva">Partita IVA (facoltativa)</label>
+                      <input
+                        id="account-piva"
+                        type="text"
+                        value={profile.piva}
+                        onChange={e => setField("piva", e.target.value)}
+                        autoComplete="off"
+                      />
+                    </div>
+                    <div className="account-form-group">
+                      <label htmlFor="account-cf">Codice fiscale (facoltativo)</label>
+                      <input
+                        id="account-cf"
+                        type="text"
+                        value={profile.cf}
+                        onChange={e => setField("cf", e.target.value)}
+                        autoComplete="off"
+                      />
+                    </div>
                   </div>
                 </div>
+
+                <div className="account-section">
+                  <h2 className="account-section-title">Recapiti</h2>
+                  <p className="account-hint">Facoltativi: compaiono solo quelli che compili.</p>
+                  <div className="account-form-grid account-form-grid-2">
+                    <div className="account-form-group">
+                      <label htmlFor="account-tel">Telefono</label>
+                      <input
+                        id="account-tel"
+                        type="text"
+                        value={profile.tel}
+                        onChange={e => setField("tel", e.target.value)}
+                        autoComplete="tel"
+                        inputMode="tel"
+                      />
+                    </div>
+                    <div className="account-form-group">
+                      <label htmlFor="account-mail">Email</label>
+                      <input
+                        id="account-mail"
+                        type="text"
+                        value={profile.mail}
+                        onChange={e => setField("mail", e.target.value)}
+                        autoComplete="email"
+                        inputMode="email"
+                        autoCapitalize="none"
+                      />
+                    </div>
+                    <div className="account-form-group account-form-group-full">
+                      <label htmlFor="account-pec">PEC</label>
+                      <input
+                        id="account-pec"
+                        type="text"
+                        value={profile.pec}
+                        onChange={e => setField("pec", e.target.value)}
+                        autoComplete="off"
+                        inputMode="email"
+                        autoCapitalize="none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="account-section account-section-last" id="intestazione">
+                  <h2 className="account-section-title">Logo e intestazione dei verbali</h2>
+                  <p className="account-hint">
+                    Così appare in testa ai verbali di sopralluogo, del CSE e della direzione lavori, e al
+                    verbale di verifica del POS. I verbali già firmati non cambiano.
+                  </p>
+                  <div className="account-preview">
+                    {anteprima.logo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={anteprima.logo} alt="Il tuo logo" />
+                    ) : (
+                      <span className="account-nologo">Nessun logo</span>
+                    )}
+                    <div>
+                      <strong>{anteprima.n || "Il tuo nome o la società"}</strong>
+                      {(anteprima.l || []).map(r => (
+                        <small key={r}>{r}</small>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="account-logo-actions">
+                    <label className="account-btn account-btn-neutral account-file">
+                      {profile.logo ? "Cambia logo" : "Carica logo"}
+                      <input type="file" accept="image/*" onChange={handleLogo} disabled={!headerReady} />
+                    </label>
+                    {profile.logo ? (
+                      <button type="button" className="account-btn account-btn-neutral" onClick={() => setField("logo", "")}>
+                        Togli logo
+                      </button>
+                    ) : null}
+                  </div>
+                  {logoMsg ? (
+                    <p className="account-logo-error" role="alert">
+                      {logoMsg}
+                    </p>
+                  ) : null}
+                </div>
+
+                {message ? (
+                  <div
+                    className={
+                      messageType === "error" ? "account-alert account-alert-error" : "account-alert account-alert-success"
+                    }
+                    role="status"
+                  >
+                    {message}
+                  </div>
+                ) : null}
 
                 <div className="account-actions">
                   <button
                     type="button"
                     className="account-btn account-btn-primary"
                     onClick={handleSave}
-                    disabled={saveLoading || logoutLoading}
+                    disabled={saveLoading || logoutLoading || !headerReady}
                   >
                     {saveLoading ? "Salvataggio…" : "Salva modifiche"}
                   </button>
@@ -555,6 +728,86 @@ export default function AccountPage() {
           box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
         }
 
+        .account-hint {
+          margin: -8px 0 16px;
+          font-size: 14px;
+          line-height: 1.5;
+          color: #64748b;
+        }
+
+        #intestazione {
+          scroll-margin-top: 16px;
+        }
+
+        .account-preview {
+          display: flex;
+          align-items: center;
+          gap: 18px;
+          padding: 18px;
+          border: 1px solid #cbd5e1;
+          border-bottom: 4px solid #10234a;
+          background: #ffffff;
+          overflow-wrap: anywhere;
+        }
+
+        .account-preview img {
+          max-width: 150px;
+          max-height: 60px;
+          flex: none;
+        }
+
+        .account-preview strong {
+          display: block;
+          font-size: 17px;
+          color: #10234a;
+        }
+
+        .account-preview small {
+          display: block;
+          margin-top: 2px;
+          font-size: 13px;
+          line-height: 1.4;
+          color: #4c5a73;
+        }
+
+        .account-nologo {
+          flex: none;
+          padding: 16px 14px;
+          border: 1px dashed #94a3b8;
+          font-size: 13px;
+          color: #64748b;
+        }
+
+        .account-logo-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin-top: 14px;
+        }
+
+        .account-file {
+          position: relative;
+          overflow: hidden;
+        }
+
+        .account-file:focus-within {
+          box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+        }
+
+        .account-file input {
+          position: absolute;
+          inset: 0;
+          opacity: 0;
+          cursor: pointer;
+          font-size: 0;
+        }
+
+        .account-logo-error {
+          margin: 10px 0 0;
+          font-size: 14px;
+          color: #b91c1c;
+        }
+
         .account-actions {
           display: flex;
           flex-wrap: wrap;
@@ -654,6 +907,15 @@ export default function AccountPage() {
 
           .account-card {
             padding: 22px 20px 20px;
+          }
+
+          .account-preview {
+            flex-direction: column;
+            align-items: flex-start;
+          }
+
+          .account-form-group input {
+            font-size: 16px;
           }
 
           .account-readonly-grid,

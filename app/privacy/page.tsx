@@ -126,7 +126,7 @@ export default function PrivacyPage() {
                 <section className="privacy-section">
                   <h2 className="privacy-section-title">Dati trattati</h2>
                   <ul className="privacy-list">
-                    <li>Dati account: email, nome, cognome, società, sede.</li>
+                    <li>Dati account: email, nome, cognome, società, sede, recapiti, iscrizione all&apos;albo, partita IVA, codice fiscale e logo.</li>
                     <li>Dati di cantiere.</li>
                     <li>Dati di imprese.</li>
                     <li>Dati documentali.</li>

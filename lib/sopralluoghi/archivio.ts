@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { leggiIntestazione } from "@/lib/intestazione";
 
 /* Dati dei sopralluoghi: lettura e salvataggio su Supabase, con copia sul dispositivo finché la rete non conferma. */
 
@@ -250,9 +251,9 @@ export async function apriArchivio(
     supabase.from("sopralluoghi").select("*").eq("cantiere_id", cid).order("numero"),
     supabase.from("sopralluogo_punti").select("codice, dati, chiuso_nel_numero").eq("cantiere_id", cid).order("created_at"),
     supabase.from("sopralluoghi_cantiere").select("dati").eq("cantiere_id", cid).maybeSingle(),
-    supabase.from("sopralluoghi_studio").select("dati").eq("user_id", userId).maybeSingle(),
+    leggiIntestazione(userId).catch(e => Promise.reject(errore(e))),
   ]);
-  const err = verbali.error || punti.error || cant.error || studio.error;
+  const err = verbali.error || punti.error || cant.error;
   if (err) throw errore(err);
 
   const righe = (verbali.data ?? []) as Riga[];
@@ -294,7 +295,6 @@ export async function apriArchivio(
   const salvati = new Map<string, string>(); // ultimo contenuto confermato dal server
   righe.forEach(r => salvati.set(r.id, testo(campi(daRiga(r)))));
   salvati.set("cantiere", testo(datiCantiere(stato)));
-  salvati.set("studio", testo(studio.data?.dati ?? {}));
   const attesa = new Map<string, string>();
   const fermi = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -316,8 +316,8 @@ export async function apriArchivio(
     clearTimeout(timer);
     timer = setTimeout(() => void scarica(), ms);
   }
-  function salva(s: Stato, corrente: Verbale, st?: Json) {
-    const nuovi: [string, unknown][] = [["cantiere", datiCantiere(s)], ["studio", st ?? {}], [corrente.id, campi(corrente)]];
+  function salva(s: Stato, corrente: Verbale) {
+    const nuovi: [string, unknown][] = [["cantiere", datiCantiere(s)], [corrente.id, campi(corrente)]];
     for (const [k, x] of nuovi) {
       const t = testo(x);
       if (fermi.has(k)) continue;
@@ -333,11 +333,8 @@ export async function apriArchivio(
   }
   async function manda(k: string, t: string) {
     const dati = JSON.parse(t);
-    if (k === "cantiere" || k === "studio") {
-      const { error } =
-        k === "cantiere"
-          ? await supabase.from("sopralluoghi_cantiere").upsert({ cantiere_id: cid, user_id: userId, dati, updated_at: new Date().toISOString() })
-          : await supabase.from("sopralluoghi_studio").upsert({ user_id: userId, dati, updated_at: new Date().toISOString() });
+    if (k === "cantiere") {
+      const { error } = await supabase.from("sopralluoghi_cantiere").upsert({ cantiere_id: cid, user_id: userId, dati, updated_at: new Date().toISOString() });
       if (error) throw errore(error);
     } else {
       const n = versioni.get(k) ?? 1;
@@ -359,7 +356,7 @@ export async function apriArchivio(
     salvati.set(k, t);
     if (attesa.get(k) === t) {
       attesa.delete(k);
-      if (k !== "cantiere" && k !== "studio") await scordaCopia(k);
+      if (k !== "cantiere") await scordaCopia(k);
     } else if (attesa.has(k)) {
       // nel frattempo è cambiato: la copia locale riparte dalla nuova versione
       const x = JSON.parse(attesa.get(k)!);
@@ -460,7 +457,8 @@ export async function apriArchivio(
 
   return {
     stato,
-    studio: { ...((studio.data?.dati ?? {}) as Json) },
+    studio,
+    intestazione: () => leggiIntestazione(userId),
     conflitto,
     async risolviConflitto(tieni: "dispositivo" | "salvata") {
       if (!conflitto) return;
