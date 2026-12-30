@@ -82,6 +82,8 @@ export function avviaMotoreDl(root, ctx) {
   });
   if (v.stato == "bozza" && !S.oi && v.d == oggi()) S.oi = adesso().slice(11);
   let st = ctx.studio || {};
+  // firmato senza intestazione: si usa quella dell'account. Il testo firmato non cambia
+  const testo_ = () => (v.doc ? { ...v.doc, hd: Object.keys(v.doc.hd || {}).length ? v.doc.hd : st } : documento());
   let tab = 0,
     ape = S.lav.length ? 0 : -1,
     msg = "";
@@ -597,7 +599,7 @@ ${sel(`mat.${k}.e`, "Esito", [
     },
     () => {
       const B = boz() ? manca() : [],
-        F = (v.doc || documento()).fir,
+        F = testo_().fir,
         m = firmeMancanti(v);
       return `<h2>Firme</h2>${B.length ? `<div class="manca"><b>Prima di firmare</b><ul>${B.map((b) => `<li>${E(b)}</li>`).join("")}</ul></div>` : boz() ? '<p class="mut">Il verbale è completo. Alla prima firma il testo si blocca.</p>' : '<p class="mut">Il testo è bloccato dalla firma.</p>'}
 ${F.map((f) => {
@@ -613,7 +615,7 @@ ${
 }`;
     },
     () =>
-      foglio(v.doc || documento()) +
+      foglio(testo_()) +
       `<div class="act">${btn("pdf", "Scarica il PDF", "pieno")}${navigator.canShare ? btn("condividi", "Condividi il PDF") : ""}${btn("copia", "Copia il testo")}</div>${boz() ? `<p class="mut">${st.n || st.logo ? "Logo e dati in testa vengono dalle" : "Per avere logo e dati in testa al verbale compila le"} <a href="/account#intestazione" target="_blank" rel="noopener">impostazioni account</a>.</p>` : ""}<p class="mut" id="msg" role="status">${E(msg)}</p>`,
   ];
 
@@ -685,7 +687,7 @@ ${D.sez.map((s, i) => `<h3><i>${i + 1}</i>${E(s.h)}</h3>${DIS[s.t](s)}`).join(""
   // ---- azioni
   async function generaPdf() {
     const { pdfDl } = await import("./pdf");
-    return pdfDl(v.doc || documento(), { bozza: boz(), firme: v.fi, foto: ctx.foto.leggi });
+    return pdfDl(testo_(), { bozza: boz(), firme: v.fi, foto: ctx.foto.leggi });
   }
   async function conMsg(b, durante, f) {
     b.disabled = true;
@@ -841,7 +843,7 @@ ${D.sez.map((s, i) => `<h3><i>${i + 1}</i>${E(s.h)}</h3>${DIS[s.t](s)}`).join(""
       return tieni;
     },
     copia() {
-      navigator.clipboard.writeText(testoSemplice(v.doc || documento())).then(
+      navigator.clipboard.writeText(testoSemplice(testo_())).then(
         () => ($("msg").textContent = "Testo copiato."),
         () => ($("msg").textContent = "Copia non riuscita su questo dispositivo."),
       );
@@ -973,7 +975,7 @@ ${D.sez.map((s, i) => `<h3><i>${i + 1}</i>${E(s.h)}</h3>${DIS[s.t](s)}`).join(""
     const x = await ctx.intestazione().catch(() => null);
     if (!x || JSON.stringify(x) == JSON.stringify(st)) return;
     st = x;
-    if (boz() && tab == 6 && !$("dlg")?.open) mostra();
+    if (tab == 6 && !$("dlg")?.open) mostra();
   };
   document.addEventListener("visibilitychange", rientro);
   return {

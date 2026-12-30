@@ -427,7 +427,8 @@ export default function AccountPage() {
                   <h2 className="account-section-title">Logo e intestazione dei verbali</h2>
                   <p className="account-hint">
                     Così appare in testa ai verbali di sopralluogo, del CSE e della direzione lavori, e al
-                    verbale di verifica del POS. I verbali già firmati non cambiano.
+                    verbale di verifica del POS. I verbali già firmati tengono
+                    l&apos;intestazione che avevano; se non ne avevano, prendono questa.
                   </p>
                   <div className="account-preview">
                     {anteprima.logo ? (

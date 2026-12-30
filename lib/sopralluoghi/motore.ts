@@ -487,7 +487,8 @@ export function avviaMotore(root, ctx) {
         ]
       : [];
   };
-  const testaDoc = (v) => v.hd || { ...(W.st || {}) };
+  // firmato senza intestazione: si usa quella dell'account. Il testo firmato non cambia
+  const testaDoc = (v) => (v.hd && Object.keys(v.hd).length ? v.hd : { ...(W.st || {}) });
   const righeT = (h) => h.l || (h.r ? [h.r] : []);
   const testa_ = (h) =>
     `${h.logo ? `<img src="${E(h.logo)}" alt="Logo" style="background:#fff">` : ""}${h.n || h.r ? `<div>${h.n ? `<b>${E(h.n)}</b>` : ""}${righeT(h).map((r) => `<small>${E(r)}</small>`).join("")}</div>` : ""}`;
