@@ -11,6 +11,7 @@ import { createImpresa, updateImpresaDb, deleteImpresaDb } from "@/lib/db";
 import { mkImpresa } from "@/lib/utils";
 import { PscPanel } from "@/components/cantiere/PscPanel";
 import { SopralluoghiPanel } from "@/components/sopralluoghi/SopralluoghiPanel";
+import { VerbaliDlPanel } from "@/components/sopralluoghi/VerbaliDlPanel";
 
 const EMPTY_IMPRESA_FORM = { nome: "", attivita: "" };
 
@@ -96,6 +97,7 @@ export function CantierePage({
   onLogout,
   setPage,
   apriSopralluogo,
+  apriVerbaleDl,
   newImpresa,
   setNewImpresa,
   showNewImpresa,
@@ -283,6 +285,8 @@ export function CantierePage({
           </section>
 
           <SopralluoghiPanel cantiereId={c.id} onApri={apriSopralluogo} />
+
+          <VerbaliDlPanel cantiere={c} onApri={apriVerbaleDl} />
 
           <PscPanel cantiereId={c.id} />
 

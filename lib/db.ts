@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { supabase } from "@/lib/supabaseClient";
 import { eliminaFotoCantiere } from "@/lib/sopralluoghi/archivio";
+import { eliminaFotoDl } from "@/lib/verbaliDl/archivio";
 
 function rowToImpresaApp(row) {
   return {
@@ -940,6 +941,7 @@ export async function deleteCantiere(cantiereId) {
     throw new Error(error.message);
   }
   await eliminaFotoCantiere(user.id, cantiereId).catch(() => {});
+  await eliminaFotoDl(user.id, cantiereId).catch(() => {});
 }
 
 export async function getCantieri() {

@@ -25,6 +25,7 @@ import { DashboardPage } from "@/components/pages/DashboardPage";
 import { CantierePage } from "@/components/pages/CantierePage";
 import { ImpresaPage } from "@/components/pages/ImpresaPage";
 import { SopralluoghiPage } from "@/components/pages/SopralluoghiPage";
+import { VerbaleDlPage } from "@/components/pages/VerbaleDlPage";
 import { emptyMaestranza, MaestranzaFormFields } from "@/components/impresa/MaestranzeTab";
 
 // ── MAIN APP ──────────────────────────────────────────────────────────────────
@@ -294,6 +295,10 @@ export default function App() {
             setVerbaleId(id ?? null);
             setPage("sopralluoghi");
           }}
+          apriVerbaleDl={id => {
+            setVerbaleId(id);
+            setPage("verbale-dl");
+          }}
           newImpresa={newImpresa}
           setNewImpresa={setNewImpresa}
           showNewImpresa={showNewImpresa}
@@ -311,6 +316,22 @@ export default function App() {
     if (!c) return null;
     return (
       <SopralluoghiPage
+        c={c}
+        verbaleId={verbaleId}
+        user={headerUser}
+        authUser={authUser}
+        onLogout={authUser ? handleLogout : null}
+        setPage={setPage}
+      />
+    );
+  }
+
+  // ══ VERBALE DIREZIONE LAVORI ══════════════════════════════════════════════
+  if (page === "verbale-dl" && activeCantiere && verbaleId) {
+    const c = getCantiere(activeCantiere);
+    if (!c) return null;
+    return (
+      <VerbaleDlPage
         c={c}
         verbaleId={verbaleId}
         user={headerUser}
