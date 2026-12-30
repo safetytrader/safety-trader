@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabaseClient";
 import { leggiIntestazione } from "@/lib/intestazione";
+import { spedisci, statoInvio, type Messaggio } from "@/lib/invio/client";
 import type { CantiereApp, Salvataggio } from "@/lib/sopralluoghi/archivio";
 
 /* Verbali della direzione lavori: lettura e salvataggio su Supabase, con copia sul dispositivo finché la rete non conferma. */
@@ -387,6 +388,17 @@ export async function apriVerbaleDl(
       v.inv = null;
       salvato = testo(campi(v));
       await scordaCopia();
+    },
+    statoInvio: () => statoInvio(id, cid),
+    /** Spedisce il PDF per email; il server registra l'invio sul verbale. */
+    async spedisci(m: Messaggio, passo: (t: string) => void) {
+      await tuttoSalvo();
+      const x = await spedisci("dl", id, cid, m, passo);
+      if (x.invio && x.versione) {
+        v.inv = x.invio;
+        versione = x.versione;
+        salvato = testo(campi(v));
+      }
     },
     async riapri() {
       await tuttoSalvo();

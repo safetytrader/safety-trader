@@ -5,6 +5,7 @@
 import { L, CC, gruppi, REG } from "./lavorazioni";
 import { att } from "./riconosci";
 import { eAss, eCse, firme } from "./firme";
+import { apriInvio, collegaInvii, elencoInvii } from "@/lib/invio/finestra";
 
 export const TELAIO = `<header><div class="w"><div class="hd"><div><h1 id="tit"></h1><p class="mut"><span id="sta"></span> · <span id="salv" role="status"></span></p></div><select id="scelta" aria-label="Scegli il verbale"></select></div><div class="tabs" id="tabs"></div></div></header>
 <main class="w" id="m"></main>
@@ -1092,7 +1093,7 @@ export function avviaMotore(root, ctx) {
   <h3>Impresa</h3>${f.im.map((p) => riga(p, f.imOk || f.imNo ? "Facoltativa" : f.im.length > 1 ? "Basta una firma per l’impresa" : "Obbligatoria")).join("")}${f.imNo ? `<div class="manca">${f.imNo.t == "rifiuta" ? "L’impresa ha rifiutato di firmare" : f.im.length ? "L’impresa non è più presente" : "Nessuno dell’impresa è segnato tra i presenti"}${f.imNo.m ? ": " + E(f.imNo.m) : ""}. Il verbale si invia con la sola firma del CSE o dell’assistente.${v.im && !v.inv ? `<div class="act" style="margin:8px 0 0">${btn("imsi", "Annulla, l’impresa firma")}</div>` : ""}</div>` : ""}
   ${em && !v.inv ? `<div class="act">${!f.imOk && !f.imNo ? btn("imno", "L’impresa non c’è o non firma") : ""}${!f.imOk ? btn("firma.altro", "Firma un’altra persona dell’impresa") : ""}</div>` : ""}
   ${f.alt.length ? `<h3>Altri presenti</h3>${f.alt.map((p) => riga(p, "Facoltativa")).join("")}` : ""}
-  ${em ? `<h3>Invio</h3>${v.inv ? `<p>Inviato il ${it(v.inv.d)} alle ${v.inv.h} a ${E(v.inv.a)}. ${E(v.inv.c)}.</p>` : pronto(f) ? `<p class="mut">${f.imOk ? "Il verbale è firmato: puoi inviarlo." : "L’impresa non ha firmato: conserva la ricevuta dell’invio."}</p><div class="act">${btn("invia", "Invia il verbale", "pieno")}</div>` : `<p class="mut">Per inviare manca ancora: ${E(f.manca.join(", "))}.${f.imOk || f.imNo ? "" : " Se l’impresa non c’è o rifiuta, segnalo qui sopra."}</p>`}` : ""}
+  ${em ? `<h3>Invio</h3>${elencoInvii(INV.get(v.id))}${v.inv ? `${v.inv.m && INV.get(v.id)?.invii.length ? "" : `<p>Inviato il ${it(v.inv.d)} alle ${v.inv.h} a ${E(v.inv.a)}. ${E(v.inv.c)}.</p>`}${INV.get(v.id)?.attivo ? `<div class="act">${btn("spedisci", "Invia ad altri")}</div>` : ""}` : pronto(f) ? `<p class="mut">${f.imOk ? "Il verbale è firmato: puoi inviarlo." : "L’impresa non ha firmato: conserva la ricevuta dell’invio."}</p><div class="act">${INV.get(v.id)?.attivo ? btn("spedisci", "Invia per email", "pieno") + btn("invia", "Registra un invio già fatto") : btn("invia", "Invia il verbale", "pieno")}</div>` : `<p class="mut">Per inviare manca ancora: ${E(f.manca.join(", "))}.${f.imOk || f.imNo ? "" : " Se l’impresa non c’è o rifiuta, segnalo qui sopra."}</p>`}` : ""}
   ${em && f.unCoord && !f.cseFirma ? '<p class="mut">Ha firmato solo l’assistente: fai convalidare il verbale dal CSE nominato, per iscritto.</p>' : ""}${em && f.unCoord && !f.cseFirma && JSON.stringify(v.doc).includes("Lavorazione fermata") ? '<p class="manca">Il verbale contiene una sospensione e ha firmato solo l’assistente. La sospensione spetta al CSE nominato: fatti confermare per iscritto.</p>' : ""}`;
  })()}
  <div class="act">${btn("copia", "Copia il testo")}${em && S.i == S.v.length - 1 ? btn("nuovo", "Nuovo sopralluogo", "pieno") : ""}${riapribile(v) ? btn("riapri", "Riapri per correggere") : ""}${em || v.riap ? "" : btn("elimina", "Elimina bozza")}</div><p class="mut" role="status">${E(msg)}</p>`;
@@ -1102,7 +1103,7 @@ export function avviaMotore(root, ctx) {
         D = em ? v.doc : documento(v),
         n = em ? 0 : calc(v).bl.length,
         h = testaDoc(v);
-      return `<p class="mut" style="margin-top:20px">${em ? (riapribile(v) ? "Testo bloccato dalla firma. Finché non registri l’invio puoi riaprirlo per correggerlo." : "Testo bloccato: non si modifica più.") : n ? `Bozza: ${pl(n, "punto da completare", "punti da completare")} prima di firmare. L’elenco è nella scheda Firma.` : "Bozza completa: puoi firmarla nella scheda Firma."}</p><div class="act">${btn("esporta", "Esporta PDF", "pieno")}${riapribile(v) ? btn("riapri", "Riapri per correggere") : ""}${em && v.hd ? "" : btn("testata", h.n || h.logo ? "Modifica intestazione" : "Aggiungi logo e intestazione")}${btn("copia", "Copia il testo")}</div><p class="mut" id="esito" role="status">${E(msg)}</p>${foglio(v, D)}`;
+      return `<p class="mut" style="margin-top:20px">${em ? (riapribile(v) ? "Testo bloccato dalla firma. Finché non registri l’invio puoi riaprirlo per correggerlo." : "Testo bloccato: non si modifica più.") : n ? `Bozza: ${pl(n, "punto da completare", "punti da completare")} prima di firmare. L’elenco è nella scheda Firma.` : "Bozza completa: puoi firmarla nella scheda Firma."}</p><div class="act">${btn("esporta", "Esporta PDF", "pieno")}${em && pronto(firme(v)) ? btn("vaiInvio", v.inv ? "Invii" : "Invia") : ""}${riapribile(v) ? btn("riapri", "Riapri per correggere") : ""}${em && v.hd ? "" : btn("testata", h.n || h.logo ? "Modifica intestazione" : "Aggiungi logo e intestazione")}${btn("copia", "Copia il testo")}</div><p class="mut" id="esito" role="status">${E(msg)}</p>${foglio(v, D)}`;
     },
   ];
   // ---- firma con il dito: tratti salvati come punti su un foglio 600x300, sempre nitidi
@@ -1782,6 +1783,19 @@ export function avviaMotore(root, ctx) {
     const c = calc(v);
     $("conta").textContent = `${c.tot - c.man} di ${c.tot} risposte, ${pl(c.ri.length, "rilievo", "rilievi")}`;
   }
+  // invii per email: si leggono quando si apre la scheda Firma di un verbale firmato
+  const INV = new Map();
+  async function leggiInvii(v) {
+    if (S.tab != 5 || v.stato == "bozza" || !ctx.statoInvio) return;
+    if (INV.has(v.id)) return collegaInvii(root, INV.get(v.id));
+    INV.set(v.id, null);
+    try {
+      INV.set(v.id, await ctx.statoInvio(v.id));
+      if (V() == v && S.tab == 5 && !$("dlg").open) mostra();
+    } catch {
+      INV.delete(v.id); // senza rete: resta la registrazione a mano, si riprova alla prossima apertura
+    }
+  }
   function mostra(su) {
     const v = V();
     sync(v);
@@ -1796,6 +1810,7 @@ export function avviaMotore(root, ctx) {
     idrata();
     salva();
     meteo(v);
+    void leggiInvii(v);
     if (su) scrollTo(0, 0);
     else {
       scrollTo(0, y);
@@ -2152,12 +2167,38 @@ export function avviaMotore(root, ctx) {
       );
       return false;
     },
+    vaiInvio() {
+      S.tab = 5;
+      msg = "";
+      mostra(1);
+      return false;
+    },
+    spedisci() {
+      const v = V(),
+        n = sintesi(v.doc)[0]?.[0] || 0;
+      apriInvio($("dlg"), {
+        st: INV.get(v.id),
+        titolo: titolo(v),
+        data: it(v.d),
+        cantiere: S.cn || v.l,
+        righe: n ? `Il verbale contiene ${pl(n, "rilievo", "rilievi")}, con le azioni richieste e i termini. Vi chiediamo di darci riscontro entro le scadenze indicate.\n\n` : "",
+        primo: !v.inv,
+        pdf: () => pdf(v),
+        spedisci: (m, passo) => ctx.spedisci(v, m, passo),
+        fatto() {
+          INV.delete(v.id);
+          msg = "";
+          mostra();
+        },
+      });
+      return false;
+    },
     invia() {
       const v = V(),
         ap = affid(v);
       modulo(
         "Invia il verbale",
-        `<label>Destinatari<input id="ia" value="${E([ap || "Impresa appaltatrice", "Committente", "Direttore dei Lavori"].join(", "))}"></label><label>Come<select id="ic"><option>PEC</option><option>Email</option><option>Protocollo o piattaforma</option><option>Consegna a mano</option></select></label><label>Riferimento (facoltativo)<input id="ir" placeholder="es. numero di protocollo"></label><p class="mut" style="margin-top:10px">SafetyTrader non spedisce: esporta il PDF dalla scheda Verbale, mandalo tu e registra qui l’invio.</p>`,
+        `<label>Destinatari<input id="ia" value="${E([ap || "Impresa appaltatrice", "Committente", "Direttore dei Lavori"].join(", "))}"></label><label>Come<select id="ic"><option>PEC</option><option>Email</option><option>Protocollo o piattaforma</option><option>Consegna a mano</option></select></label><label>Riferimento (facoltativo)<input id="ir" placeholder="es. numero di protocollo"></label><p class="mut" style="margin-top:10px">Qui si registra soltanto: esporta il PDF dalla scheda Verbale, mandalo tu e poi segna l’invio.</p>`,
         "Registra l’invio",
         () => {
           const a = $("ia").value.trim();

@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabaseClient";
 import { leggiIntestazione } from "@/lib/intestazione";
+import { spedisci, statoInvio, type Messaggio } from "@/lib/invio/client";
 
 /* Dati dei sopralluoghi: lettura e salvataggio su Supabase, con copia sul dispositivo finché la rete non conferma. */
 
@@ -475,6 +476,22 @@ export async function apriArchivio(
         headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` },
       });
       return r.ok ? ((await r.json()) as { simbolo: string; temperatura: number; vento: number }) : null;
+    },
+    statoInvio: (id: string) => statoInvio(id, cid),
+    /** Spedisce il PDF per email; il server registra l'invio sul verbale. */
+    async spedisci(x: Verbale, m: Messaggio, passo: (t: string) => void) {
+      clearTimeout(timer);
+      await incorso;
+      if (attesa.size) await scarica();
+      clearTimeout(timer);
+      if (fermi.has(x.id)) throw new Error("Il verbale è cambiato su un altro dispositivo: ricarica la pagina.");
+      if (attesa.has(x.id)) throw new Error("Non riesco a salvare: controlla la rete e riprova.");
+      const r = await spedisci("cse", x.id, cid, m, passo);
+      if (r.invio && r.versione) {
+        x.inv = r.invio;
+        versioni.set(x.id, r.versione);
+        salvati.set(x.id, testo(campi(x)));
+      }
     },
     async nuovo() {
       const r = await creaSopralluogo(cid);

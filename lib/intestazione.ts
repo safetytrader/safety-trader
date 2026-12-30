@@ -19,7 +19,7 @@ export type DatiIntestazione = {
   logo: string;
 };
 /** Come compare sul verbale: nome in grassetto, righe sotto, logo. `r` è tutto su una riga, per il piè di pagina. */
-export type Intestazione = { n?: string; r?: string; l?: string[]; logo?: string };
+export type Intestazione = { n?: string; r?: string; l?: string[]; logo?: string; chi?: string };
 
 export const CAMPI_INTESTAZIONE = [
   "titolo", "nome", "cognome", "albo", "societa", "sede_via", "sede_cap", "sede_citta", "piva", "cf", "tel", "mail", "pec", "logo",
@@ -53,6 +53,7 @@ export function componiIntestazione(d: Partial<DatiIntestazione>): Intestazione 
   const o: Intestazione = {};
   if (n) o.n = n;
   if (l.length) Object.assign(o, { l, r: l.join(" · ") });
+  if (persona) o.chi = persona;
   if (d.logo) o.logo = d.logo;
   return o;
 }

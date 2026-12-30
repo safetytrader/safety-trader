@@ -135,6 +135,10 @@ export default function PrivacyPage() {
                       Dati dei sopralluoghi: persone presenti, rilievi, foto con data e coordinate, firme e
                       verbali.
                     </li>
+                    <li>
+                      Invio dei verbali per email: indirizzi dei destinatari, testo del messaggio e copia del PDF
+                      spedito. La spedizione passa dal servizio di posta Resend.
+                    </li>
                     <li>File caricati dall&apos;utente.</li>
                   </ul>
                 </section>

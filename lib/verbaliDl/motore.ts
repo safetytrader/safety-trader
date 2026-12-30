@@ -2,6 +2,7 @@
 /* eslint-disable */
 // Verbale di sopralluogo della direzione lavori: schermate, regole, firme.
 // Disegna dentro lo ShadowRoot ricevuto. Non conosce Supabase: dati, foto, meteo e firma passano da `ctx` (archivio.ts).
+import { apriInvio, collegaInvii, elencoInvii } from "@/lib/invio/finestra";
 import { AREE, COM, FONTI, L, NORME } from "./lavorazioni";
 import { firmeMancanti, oggi } from "./archivio";
 import { adesso, CIELO, exif, info, posizione, riduci, timbra } from "./foto";
@@ -610,13 +611,13 @@ ${
   boz()
     ? ""
     : v.inv
-      ? `<p class="manca">Inviato il ${it(v.inv.d)} a ${E(v.inv.a)}.</p>`
-      : `<h3>Invio</h3><p class="mut">${m.obbligatorie.length ? "Prima servono le firme della direzione lavori." : m.impresa || !F.some((f) => f.op) ? "L’impresa non ha firmato: scarica il PDF, invialo e registra l’invio." : "Registra l’invio dopo aver mandato il PDF."}</p><div class="act">${m.obbligatorie.length ? "" : btn("invio", "Registra l’invio")}${ctx.ultimo ? btn("riapri", "Riapri per correggere") : ""}</div>`
+      ? `<h3>Invio</h3>${elencoInvii(INV)}${v.inv.m && INV?.invii.length ? "" : `<p>Inviato il ${it(v.inv.d)} alle ${v.inv.h} a ${E(v.inv.a)}.</p>`}${INV?.attivo ? `<div class="act">${btn("spedisci", "Invia ad altri")}</div>` : ""}`
+      : `<h3>Invio</h3><p class="mut">${m.obbligatorie.length ? "Prima servono le firme della direzione lavori." : m.impresa || !F.some((f) => f.op) ? INV?.attivo ? "L’impresa non ha firmato: invia il verbale e conserva la prova dell’invio." : "L’impresa non ha firmato: scarica il PDF, invialo e registra l’invio." : INV?.attivo ? "Il verbale è firmato: puoi inviarlo." : "Registra l’invio dopo aver mandato il PDF."}</p>${elencoInvii(INV)}<div class="act">${m.obbligatorie.length ? "" : (INV?.attivo ? btn("spedisci", "Invia per email", "pieno") : "") + btn("invio", INV?.attivo ? "Registra un invio già fatto" : "Registra l’invio")}${ctx.ultimo ? btn("riapri", "Riapri per correggere") : ""}</div>`
 }`;
     },
     () =>
       foglio(testo_()) +
-      `<div class="act">${btn("pdf", "Scarica il PDF", "pieno")}${navigator.canShare ? btn("condividi", "Condividi il PDF") : ""}${btn("copia", "Copia il testo")}</div>${boz() ? `<p class="mut">${st.n || st.logo ? "Logo e dati in testa vengono dalle" : "Per avere logo e dati in testa al verbale compila le"} <a href="/account#intestazione" target="_blank" rel="noopener">impostazioni account</a>.</p>` : ""}<p class="mut" id="msg" role="status">${E(msg)}</p>`,
+      `<div class="act">${btn("pdf", "Scarica il PDF", "pieno")}${!boz() && !firmeMancanti(v).obbligatorie.length ? btn("vaiInvio", v.inv ? "Invii" : "Invia") : ""}${navigator.canShare ? btn("condividi", "Condividi il PDF") : ""}${btn("copia", "Copia il testo")}</div>${boz() ? `<p class="mut">${st.n || st.logo ? "Logo e dati in testa vengono dalle" : "Per avere logo e dati in testa al verbale compila le"} <a href="/account#intestazione" target="_blank" rel="noopener">impostazioni account</a>.</p>` : ""}<p class="mut" id="msg" role="status">${E(msg)}</p>`,
   ];
 
   // ---- anteprima
@@ -790,6 +791,25 @@ ${D.sez.map((s, i) => `<h3><i>${i + 1}</i>${E(s.h)}</h3>${DIS[s.t](s)}`).join(""
       );
       return tieni;
     },
+    vaiInvio: () => ((tab = 5), mostra(1), tieni),
+    spedisci() {
+      const n = v.doc.ril || 0;
+      apriInvio($("dlg"), {
+        st: INV,
+        titolo: `${v.doc.tit} N° ${v.n}`,
+        data: it(v.d),
+        cantiere: cn.nome,
+        righe: n ? `Il verbale contiene ${pl(n, "rilievo", "rilievi")}, con le azioni richieste e i termini. Vi chiediamo di darci riscontro entro le scadenze indicate.\n\n` : "",
+        primo: !v.inv,
+        pdf: generaPdf,
+        spedisci: ctx.spedisci,
+        fatto() {
+          INV = undefined;
+          mostra();
+        },
+      });
+      return tieni;
+    },
     invio() {
       chiedi(
         "Registro l’invio",
@@ -894,6 +914,19 @@ ${D.sez.map((s, i) => `<h3><i>${i + 1}</i>${E(s.h)}</h3>${DIS[s.t](s)}`).join(""
     const m = firmeMancanti(v);
     return (m.obbligatorie.length ? "firme in corso" : m.impresa ? "manca la firma dell’impresa" : "firmato") + (v.inv ? ", inviato" : "");
   };
+  // invii per email: si leggono quando si apre la scheda Firma di un verbale firmato
+  let INV;
+  async function leggiInvii() {
+    if (tab != 5 || boz() || !ctx.statoInvio) return;
+    if (INV !== undefined) return collegaInvii(root, INV);
+    INV = null;
+    try {
+      INV = await ctx.statoInvio();
+      if (tab == 5 && !$("dlg").open) mostra();
+    } catch {
+      INV = undefined; // senza rete: resta la registrazione a mano, si riprova alla prossima apertura
+    }
+  }
   function mostra(su) {
     if (!boz() && tab < 5) tab = 5;
     const y = scrollY,
@@ -910,6 +943,7 @@ ${D.sez.map((s, i) => `<h3><i>${i + 1}</i>${E(s.h)}</h3>${DIS[s.t](s)}`).join(""
     idrata();
     ctx.salva();
     void meteo();
+    void leggiInvii();
     if (tab == 6)
       import("@/lib/sopralluoghi/font")
         .then((f) => f.caricaFont())
